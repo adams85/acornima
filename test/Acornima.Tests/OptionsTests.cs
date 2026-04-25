@@ -74,13 +74,6 @@ public partial class OptionsTests
                         field.SetValue(options, ExperimentalESFeatures.All);
                         continue;
                     }
-#pragma warning disable CS0618 // Type or member is obsolete
-                    else if (field.FieldType == typeof(RegExpParseMode))
-                    {
-                        field.SetValue(options, RegExpParseMode.Skip);
-                        continue;
-                    }
-#pragma warning restore CS0618 // Type or member is obsolete
                 }
                 else
                 {
@@ -92,11 +85,6 @@ public partial class OptionsTests
                     else if (field.FieldType == typeof(bool?))
                     {
                         field.SetValue(options, field.GetValue(defaultOptions) is bool value ? !value : true);
-                        continue;
-                    }
-                    else if (field.FieldType == typeof(TimeSpan))
-                    {
-                        field.SetValue(options, (TimeSpan)field.GetValue(defaultOptions)! + TimeSpan.FromSeconds(1));
                         continue;
                     }
                 }
