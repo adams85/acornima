@@ -130,10 +130,16 @@ internal sealed class JsonTextWriter : JsonWriter
 
     public override void Number(double n)
     {
+#if NETCOREAPP2_1_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+        if (!double.IsFinite(n))
+#else
         if (double.IsNaN(n) || double.IsInfinity(n))
+#endif
+        {
             throw new ArgumentOutOfRangeException(nameof(n), n, null);
+        }
 
-        Write(n.ToString("G17", CultureInfo.InvariantCulture), TokenKind.Scalar);
+        Write(n.ToShortestRoundtripString(), TokenKind.Scalar);
     }
 
     private bool Pretty => _indent.Length > 0;
