@@ -349,10 +349,10 @@ public partial class Parser
         get => (CurrentVarScope._flags & ScopeFlags.ClassStaticBlock) != 0;
     }
 
-    private bool InClassFieldInit
+    private bool InClassStaticBlockOrFieldInitOrNestedArrow
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => (CurrentThisScope._flags & ScopeFlags.InClassFieldInit) != 0;
+        get => (CurrentThisScope._flags & (ScopeFlags.ClassStaticBlock | ScopeFlags.InClassFieldInit)) != 0;
     }
 
     private enum LabelKind : byte

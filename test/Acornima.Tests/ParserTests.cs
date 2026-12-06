@@ -1083,6 +1083,12 @@ public partial class ParserTests
     [Arguments("script", "'use strict'; arguments: 1", EcmaVersion.Latest, null)]
     [Arguments("script", "class C { x = () => { arguments: 1 } }", EcmaVersion.Latest, null)]
     [Arguments("script", "class C { static { arguments: for (;;) { break arguments } } }", EcmaVersion.Latest, null)]
+
+    [Arguments("script", "class C { static { (function() { arguments }) } }", EcmaVersion.Latest, null)]
+    [Arguments("script", "class C { static { () => arguments } }", EcmaVersion.Latest, "'arguments' is not allowed in class field initializer or static initialization block")]
+    [Arguments("script", "class C { static { () => () => arguments } }", EcmaVersion.Latest, "'arguments' is not allowed in class field initializer or static initialization block")]
+    [Arguments("script", "class C { static { { () => arguments } } ", EcmaVersion.Latest, "'arguments' is not allowed in class field initializer or static initialization block")]
+    [Arguments("script", "class C { static { async () => arguments } }", EcmaVersion.Latest, "'arguments' is not allowed in class field initializer or static initialization block")]
     public void ShouldHandleArgumentsEdgeCases(string sourceType, string input, EcmaVersion ecmaVersion, string? expectedError)
     {
         var parser = new Parser(new ParserOptions { EcmaVersion = ecmaVersion });
@@ -1264,6 +1270,26 @@ public partial class ParserTests
 
         // The option must survive further copies of the options object.
         Assert.True((options with { EcmaVersion = EcmaVersion.ES2022 }).AllowSuperCallOutsideConstructor);
+    }
+
+    [Test]
+    [Arguments("script", "class A { static { await }", EcmaVersion.Latest, "Unexpected reserved word")]
+    [Arguments("script", "class A { static { () => await } }", EcmaVersion.Latest, null)]
+    [Arguments("script", "class A { static { () => { class await {} } } }", EcmaVersion.Latest, null)]
+    public void ShouldHandleAwaitInClassStaticBlock(string sourceType, string input, EcmaVersion ecmaVersion, string? expectedError)
+    {
+        var parser = new Parser(new ParserOptions { EcmaVersion = ecmaVersion });
+        var parseAction = GetParseActionFor(sourceType);
+
+        if (expectedError is null)
+        {
+            Assert.NotNull(parseAction(parser, input));
+        }
+        else
+        {
+            var ex = Assert.Throws<SyntaxErrorException>(() => parseAction(parser, input));
+            Assert.Equal(expectedError, ex.Description);
+        }
     }
 
     [Test]

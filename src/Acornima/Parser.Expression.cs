@@ -2065,26 +2065,17 @@ public partial class Parser
             }
         }
 
-        if (InClassFieldInit
+        if (InClassStaticBlockOrFieldInitOrNestedArrow
             && name == "arguments" && (id.Start != _statementStart || _tokenizer._type != TokenType.Colon))
         {
             // RaiseRecoverable(id.Start, "Cannot use 'arguments' in class field initializer"); // original acornjs error reporting
             Raise(id.Start, ArgumentsDisallowedInInitializerAndStaticBlock);
         }
 
-        if (InClassStaticBlock
-            && (name == "await"
-                || name == "arguments" && (id.Start != _statementStart || _tokenizer._type != TokenType.Colon)))
+        if (InClassStaticBlock && name == "await")
         {
             // Raise(id.Start, $"Cannot use {name} in class static initialization block"); // original acornjs error reporting
-            if (name == "arguments")
-            {
-                Raise(id.Start, ArgumentsDisallowedInInitializerAndStaticBlock);
-            }
-            else
-            {
-                Raise(id.Start, UnexpectedReserved);
-            }
+            Raise(id.Start, UnexpectedReserved);
         }
 
         if (IsKeyword(nameSpan, _tokenizerOptions._ecmaVersion, out var tokenType))
