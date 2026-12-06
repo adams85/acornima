@@ -863,7 +863,7 @@ public partial class Parser
     [MethodImpl((MethodImplOptions)512  /* AggressiveOptimization */)]
     internal Expression ParseExprAtom(ref DestructuringErrors destructuringErrors, ExpressionContext context = ExpressionContext.Default)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseExprAtom = function`
+        // https://github.com/acornjs/acorn/blob/db38c47db7e6cce1a9aa1b82b25525289cf25a60/acorn/src/expression.js > `pp.parseExprAtom = function`
 
         // WARNING: ExpressionContext.ForNew should not be propagated in most cases.
 
@@ -932,9 +932,10 @@ public partial class Parser
                 var containsEsc = _tokenizer._containsEscape;
                 var id = ParseIdentifier(liberal: false);
 
-                if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES8 && !containsEsc && id.Name == "async" && !CanInsertSemicolon() && Eat(TokenType.Function))
+                if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES8 && !containsEsc && id.Name == "async" && !CanInsertSemicolon() && _tokenizer._type == TokenType.Function)
                 {
                     _tokenizer.OverrideContext(TokenContext.FunctionInExpression);
+                    Next();
                     return (FunctionExpression)ParseFunction(startMarker, FunctionOrClassFlags.None, isAsync: true, context & ~ExpressionContext.ForNew);
                 }
 

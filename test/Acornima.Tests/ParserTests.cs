@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using Acornima.Ast;
 using Acornima.Helpers;
+using Acornima.Jsx;
 using TUnit.Core;
 using Xunit;
 
@@ -3828,6 +3829,28 @@ public partial class ParserTests
             Assert.Equal(expectedRegExpStartColumn, token.Location.Start.Column);
             Assert.Equal(expectedRegExpLine, token.Location.End.Line);
             Assert.Equal(expectedRegExpEndColumn, token.Location.End.Column);
+        }
+    }
+
+    [Test]
+    [Arguments("x = function(){} / 2", EcmaVersion.ES8, false, null)]
+    [Arguments("x = function(){} / 2", EcmaVersion.ES8, true, null)]
+    [Arguments("x = async function(){} / 2", EcmaVersion.ES8, false, null)]
+    [Arguments("x = async function(){} / 2", EcmaVersion.ES8, true, null)]
+    public void ShouldHandleRegExpTrackingEdgeCases(string input, EcmaVersion ecmaVersion, bool useRegExpContextTracking, string? expectedError)
+    {
+        IParser parser = useRegExpContextTracking
+            ? new JsxParser(new JsxParserOptions { EcmaVersion = ecmaVersion })
+            : new Parser(new ParserOptions { EcmaVersion = ecmaVersion });
+
+        if (expectedError is null)
+        {
+            Assert.NotNull(parser.ParseScript(input));
+        }
+        else
+        {
+            var ex = Assert.Throws<SyntaxErrorException>(() => parser.ParseScript(input));
+            Assert.Equal(expectedError, ex.Description);
         }
     }
 
