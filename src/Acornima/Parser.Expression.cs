@@ -161,7 +161,7 @@ public partial class Parser
     [MethodImpl((MethodImplOptions)512  /* AggressiveOptimization */)]
     internal Expression ParseMaybeAssign(ref DestructuringErrors destructuringErrors, ExpressionContext context = ExpressionContext.Default)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseMaybeAssign = function`
+        // https://github.com/acornjs/acorn/blob/a4770ae863b1abf56e6aca75bf37f0578078a3ff/acorn/src/expression.js > `pp.parseMaybeAssign = function`
 
         EnterRecursion();
 
@@ -242,6 +242,16 @@ public partial class Parser
                     if (destructuringErrors.DoubleProto >= leftNode.Start)
                     {
                         destructuringErrors.DoubleProto = -1;
+                    }
+
+                    if (oldParenAssign >= 0)
+                    {
+                        destructuringErrors.ParenthesizedAssign = oldParenAssign;
+                    }
+
+                    if (oldTrailingComma != -1)
+                    {
+                        destructuringErrors.TrailingComma = oldTrailingComma;
                     }
                 }
 
