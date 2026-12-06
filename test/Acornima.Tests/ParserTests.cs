@@ -592,6 +592,19 @@ public partial class ParserTests
     }
 
     [Test]
+    [Arguments("#")]
+    [Arguments("# ")]
+    [Arguments("x = 1; #")]
+    public void ThrowsErrorForLoneHash(string input)
+    {
+        var parser = new Parser();
+
+        var ex = Assert.Throws<SyntaxErrorException>(() => parser.ParseScript(input));
+        Assert.Equal(input.IndexOf('#'), ex.Error.Index);
+        Assert.Equal("Invalid or unexpected token", ex.Error.Description);
+    }
+
+    [Test]
     public void ShouldParseCommentsWithinSliceOnly()
     {
         var comments = new List<Comment>();
