@@ -3846,6 +3846,33 @@ public partial class ParserTests
     }
 
     [Test]
+    [Arguments("script", "class C { static { var a; function a() {} } }", EcmaVersion.Latest, null)]
+    [Arguments("module", "class C { static { var a; function a() {} } }", EcmaVersion.Latest, null)]
+    [Arguments("script", "class C { static { function a() {} var a; } }", EcmaVersion.Latest, null)]
+    [Arguments("module", "class C { static { function a() {} var a; } }", EcmaVersion.Latest, null)]
+    [Arguments("script", "class C { static { function a() {} function a() {} } }", EcmaVersion.Latest, null)]
+    [Arguments("module", "class C { static { function a() {} function a() {} } }", EcmaVersion.Latest, null)]
+    [Arguments("script", "class C { static { let a; function a() {} } }", EcmaVersion.Latest, "Identifier 'a' has already been declared")]
+    [Arguments("module", "class C { static { let a; function a() {} } }", EcmaVersion.Latest, "Identifier 'a' has already been declared")]
+    [Arguments("script", "class C { static { { function a() {} var a; } } }", EcmaVersion.Latest, "Identifier 'a' has already been declared")]
+    [Arguments("module", "class C { static { { function a() {} var a; } } }", EcmaVersion.Latest, "Identifier 'a' has already been declared")]
+    public void ShouldHandleFunctionDeclarationEdgeCases(string sourceType, string input, EcmaVersion ecmaVersion, string? expectedError)
+    {
+        var parser = new Parser(new ParserOptions { EcmaVersion = ecmaVersion });
+        var parseAction = GetParseActionFor(sourceType);
+
+        if (expectedError is null)
+        {
+            Assert.NotNull(parseAction(parser, input));
+        }
+        else
+        {
+            var ex = Assert.Throws<SyntaxErrorException>(() => parseAction(parser, input));
+            Assert.Equal(expectedError, ex.Description);
+        }
+    }
+
+    [Test]
     [Arguments("x = function(){} / 2", EcmaVersion.ES8, false, null)]
     [Arguments("x = function(){} / 2", EcmaVersion.ES8, true, null)]
     [Arguments("x = async function(){} / 2", EcmaVersion.ES8, false, null)]
@@ -3944,7 +3971,6 @@ public partial class ParserTests
     [Arguments("'use strict'; f() = 1", EcmaVersion.ES2026, "Invalid left-hand side in assignment")]
     [Arguments("f() = 1", EcmaVersion.Latest, null)]
     [Arguments("'use strict'; f() = 1", EcmaVersion.Latest, "Invalid left-hand side in assignment")]
-
     public void ShouldHandleAnnexBEdgeCases(string input, EcmaVersion ecmaVersion, string? expectedError)
     {
         var parser = new Parser(new ParserOptions { EcmaVersion = ecmaVersion });

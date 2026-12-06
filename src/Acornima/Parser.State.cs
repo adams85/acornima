@@ -64,7 +64,7 @@ public partial class Parser
         if (_inModule)
         {
             _topLevelAwaitAllowed = ecmaVersion >= EcmaVersion.ES13;
-            _functionsAsVarInScopeFlags = ScopeFlags.Function;
+            _functionsAsVarInScopeFlags = ScopeFlags.Var & ~ScopeFlags.Top;
         }
         else
         {
@@ -72,7 +72,7 @@ public partial class Parser
             // The spec says:
             // > At the top level of a function, or script, function declarations are
             // > treated like var declarations rather than like lexical declarations.
-            _functionsAsVarInScopeFlags = ScopeFlags.Function | ScopeFlags.Top;
+            _functionsAsVarInScopeFlags = ScopeFlags.Var;
         }
 
         if (_exports is not null)
