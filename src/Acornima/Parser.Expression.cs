@@ -2108,7 +2108,7 @@ public partial class Parser
     // identifiers.
     private Identifier ParseIdentifier(bool liberal = false)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseIdent = function`, `pp.parseIdentNode = function`
+        // https://github.com/acornjs/acorn/blob/8.19.2/acorn/src/expression.js > `pp.parseIdent = function`, `pp.parseIdentNode = function`
 
         // NOTE: `parseIdentNode` was merged into this method.
 
@@ -2133,9 +2133,10 @@ public partial class Parser
                 // To fix https://github.com/acornjs/acorn/issues/575
                 // `class` and `function` keywords push new context into `_state.ContextStack`.
                 // But there is no chance to pop the context if the keyword is consumed as an identifier such as a property name.
-                // If the previous token is a dot, this does not apply because the context-managing code already ignored the keyword
+                // If the previous token is a dot or `?.`, this does not apply because the context-managing code already ignored
+                // the keyword.
                 if (_tokenizer._type.Keyword.Value is Keyword.Class or Keyword.Function
-                    && (_tokenizer._lastTokenEnd != _tokenizer._lastTokenStart + 1 || _tokenizer._input[_tokenizer._lastTokenStart] != '.'))
+                    && _tokenizer._input.SliceBetween(_tokenizer._lastTokenStart, _tokenizer._lastTokenEnd) is not ("." or "?."))
                 {
                     _tokenizer._contextStack.Pop();
                 }

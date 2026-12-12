@@ -3907,6 +3907,10 @@ public partial class ParserTests
     [Arguments("obj?.return / 2", EcmaVersion.ES11, true, null)]
     [Arguments("obj?.of / 2", EcmaVersion.ES11, false, null)]
     [Arguments("obj?.of / 2", EcmaVersion.ES11, true, null)]
+    [Arguments("obj?.class + 1", EcmaVersion.ES11, false, null)]
+    [Arguments("obj?.class + 1", EcmaVersion.ES11, true, null)]
+    [Arguments("obj?.function + 1", EcmaVersion.ES11, false, null)]
+    [Arguments("obj?.function + 1", EcmaVersion.ES11, true, null)]
     public void ShouldHandleRegExpTrackingEdgeCases(string input, EcmaVersion ecmaVersion, bool useRegExpContextTracking, string? expectedError)
     {
         IParser parser = useRegExpContextTracking
