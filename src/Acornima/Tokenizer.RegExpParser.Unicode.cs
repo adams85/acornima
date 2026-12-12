@@ -1006,13 +1006,14 @@ public partial class Tokenizer
 
                         if (!parser.WithinSet)
                         {
-                            sb?.Append(pattern, startIndex, 2);
                             if (ch is 'b' or 'B')
                             {
+                                AppendWordBoundary(sb, ch, parser);
                                 parser.SetFollowingQuantifierError(RegExpNothingToRepeat);
                             }
                             else
                             {
+                                sb?.Append(pattern, startIndex, 2);
                                 parser.ClearFollowingQuantifierError();
                             }
                         }

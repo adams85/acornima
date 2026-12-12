@@ -424,17 +424,15 @@ public partial class Tokenizer
                                 sb?.Append(ch);
                                 parser.ClearFollowingQuantifierError();
                             }
+                            else if (ch is 'b' or 'B')
+                            {
+                                AppendWordBoundary(sb, ch, parser);
+                                parser.SetFollowingQuantifierError(RegExpNothingToRepeat);
+                            }
                             else
                             {
                                 sb?.Append(pattern, startIndex, 2);
-                                if (ch is 'b' or 'B')
-                                {
-                                    parser.SetFollowingQuantifierError(RegExpNothingToRepeat);
-                                }
-                                else
-                                {
-                                    parser.ClearFollowingQuantifierError();
-                                }
+                                parser.ClearFollowingQuantifierError();
                             }
                         }
                         else
