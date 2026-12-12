@@ -1796,10 +1796,10 @@ public sealed partial class Tokenizer : ITokenizer
 
     internal void UpdateContext(TokenType previousType)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokencontext.js > `pp.updateContext = function`
+        // https://github.com/acornjs/acorn/blob/8.19.2/acorn/src/tokencontext.js > `pp.updateContext = function`
 
         var currentType = _type;
-        if (currentType.Keyword is not null && previousType == TokenType.Dot)
+        if (currentType.Keyword is not null && (previousType == TokenType.Dot || previousType == TokenType.QuestionDot))
         {
             _expressionAllowed = false;
         }
@@ -1987,10 +1987,12 @@ public sealed partial class Tokenizer : ITokenizer
 
     internal static void UpdateContext_Name(Tokenizer tokenizer, TokenType previousType)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokencontext.js > `tt.name.updateContext = function`
+        // https://github.com/acornjs/acorn/blob/8.19.2/acorn/src/tokencontext.js > `tt.name.updateContext = function`
 
         var allowed = false;
-        if (tokenizer._options._ecmaVersion >= EcmaVersion.ES6 && previousType != TokenType.Dot && tokenizer._value.Value is string value)
+        if (tokenizer._options._ecmaVersion >= EcmaVersion.ES6
+            && previousType != TokenType.Dot && previousType != TokenType.QuestionDot
+            && tokenizer._value.Value is string value)
         {
             if (value == "of" && !tokenizer._expressionAllowed ||
                 value == "yield" && tokenizer.InGeneratorContext())
