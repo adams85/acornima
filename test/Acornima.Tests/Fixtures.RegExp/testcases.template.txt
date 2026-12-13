@@ -3979,6 +3979,26 @@ c\b	v	abc
  \B	u	abc 
  \B	v	abc 
 
+# (RegexOptions.ECMAScript treats U+0130 as a word character, while JS doesn't)
+\b		"\u0130"
+\B		"\u0130"
+a\b		"a\u0130"
+a\b	u	"a\u0130"
+a\b	v	"a\u0130"
+\Ba		"\u0130a"
+\Ba	u	"\u0130a"
+\Ba	v	"\u0130a"
+
+# (when ignoring case, only unicode mode adds U+017F and U+212A to the word characters)
+\b	i	"\u017F\u212A"
+\B	i	"\u017F\u212A"
+\b	iu	"\u017F\u212A"
+\B	iu	"\u017F\u212A"
+\b	iv	"\u017F\u212A"
+\B	iv	"\u017F\u212A"
+(?i:\b)	u	"\u017F\u212A"
+(?-i:\b)	iu	"\u017F\u212A"
+
 \b(thanks|thank you)\b	i	Thanks! You helped me a lot.
 \b(thanks|thank you)\b	ui	Thanks! You helped me a lot.
 \b(thanks|thank you)\b	vi	Thanks! You helped me a lot.
