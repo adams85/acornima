@@ -426,7 +426,19 @@ public partial class Tokenizer
                             }
                             else if (ch is 'b' or 'B')
                             {
-                                AppendWordBoundary(sb, ch, parser);
+                                if (sb is not null)
+                                {
+                                    // RegexOptions.ECMAScript interprets \b and \B using the same word character definition as \w, which additionally includes
+                                    // U+0130 (see also the comment on CharacterClassEscape). Therefore, we need to rewrite these assertions using the JS word
+                                    // characters (https://tc39.es/ecma262/#sec-wordcharacters). When ignoring case, the set must be matched case-sensitively as
+                                    // .NET would include e.g. U+212A in non-unicode mode.
+                                    const string wordCharPattern = $"[{WordCharPattern}]";
+                                    const string ignoreCaseWordCharPattern = $"(?-i:[{WordCharPattern}])";
+                                    AppendWordBoundary(sb, ch,
+                                        (parser._effectiveFlags & RegExpFlags.IgnoreCase) == 0 ? wordCharPattern : ignoreCaseWordCharPattern,
+                                        ref parser._canCompile);
+                                }
+
                                 parser.SetFollowingQuantifierError(RegExpNothingToRepeat);
                             }
                             else

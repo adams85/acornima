@@ -794,34 +794,17 @@ public partial class Tokenizer
                 : sb.Append(ch);
         }
 
-        private static void AppendWordBoundary(StringBuilder? sb, char ch, RegExpParser parser)
+        private static void AppendWordBoundary(StringBuilder sb, char ch, string wordCharPattern, ref bool canCompile)
         {
-            // RegexOptions.ECMAScript interprets \b and \B using the same word character definition as \w,
-            // which additionally includes U+0130 (see also the comment on CharacterClassEscape),
-            // so we need to rewrite these assertions using the JS word characters (https://tc39.es/ecma262/#sec-wordcharacters).
-            // When ignoring case, the set must be matched case-sensitively as .NET would extend it with e.g. U+212A in non-unicode mode,
-            // and the extra word characters of unicode mode (U+017F and U+212A, which case fold to 's' and 'k') need to be added explicitly.
-
-            if (sb is null)
-            {
-                return;
-            }
-
-            const string basicWordChar = "[" + WordCharPattern + "]";
-            const string basicWordCharIgnoreCase = "(?-i:" + basicWordChar + ")";
-            const string unicodeWordCharIgnoreCase = "(?-i:[" + WordCharPattern + "\u017F\u212A])";
-
-            var wordChar = (parser._effectiveFlags & RegExpFlags.IgnoreCase) == 0 ? basicWordChar
-                : (parser._flags & (RegExpFlags.Unicode | RegExpFlags.UnicodeSets)) != 0 ? unicodeWordCharIgnoreCase
-                : basicWordCharIgnoreCase;
-
             _ = ch == 'b'
-                ? sb.Append("(?:(?<=").Append(wordChar).Append(")(?!").Append(wordChar).Append(")|(?<!").Append(wordChar).Append(")(?=").Append(wordChar).Append("))")
-                : sb.Append("(?:(?<=").Append(wordChar).Append(")(?=").Append(wordChar).Append(")|(?<!").Append(wordChar).Append(")(?!").Append(wordChar).Append("))");
+                ? sb.Append("(?:(?<=").Append(wordCharPattern).Append(")(?!").Append(wordCharPattern)
+                    .Append(")|(?<!").Append(wordCharPattern).Append(")(?=").Append(wordCharPattern).Append("))")
+                : sb.Append("(?:(?<=").Append(wordCharPattern).Append(")(?=").Append(wordCharPattern)
+                    .Append(")|(?<!").Append(wordCharPattern).Append(")(?!").Append(wordCharPattern).Append("))");
 
             if (!s_canCompileNegativeLookaroundAssertions)
             {
-                parser._canCompile = false;
+                canCompile = false;
             }
         }
 
