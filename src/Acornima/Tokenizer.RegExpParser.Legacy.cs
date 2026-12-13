@@ -432,11 +432,8 @@ public partial class Tokenizer
                                     // U+0130 (see also the comment on CharacterClassEscape). Therefore, we need to rewrite these assertions using the JS word
                                     // characters (https://tc39.es/ecma262/#sec-wordcharacters). When ignoring case, the set must be matched case-sensitively as
                                     // .NET would include e.g. U+212A in non-unicode mode.
-                                    const string wordCharPattern = $"[{WordCharPattern}]";
-                                    const string ignoreCaseWordCharPattern = $"(?-i:[{WordCharPattern}])";
-                                    AppendWordBoundary(sb, ch,
-                                        (parser._effectiveFlags & RegExpFlags.IgnoreCase) == 0 ? wordCharPattern : ignoreCaseWordCharPattern,
-                                        ref parser._canCompile);
+                                    var modifiers = (parser._effectiveFlags & RegExpFlags.IgnoreCase) == 0 ? string.Empty : "-i";
+                                    AppendWordBoundary(sb, ch, modifiers, WordCharPattern, ref parser._canCompile);
                                 }
 
                                 parser.SetFollowingQuantifierError(RegExpNothingToRepeat);

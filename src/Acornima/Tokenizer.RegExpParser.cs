@@ -794,13 +794,15 @@ public partial class Tokenizer
                 : sb.Append(ch);
         }
 
-        private static void AppendWordBoundary(StringBuilder sb, char ch, string wordCharPattern, ref bool canCompile)
+        private static void AppendWordBoundary(StringBuilder sb, char ch, string modifiers, string wordCharPattern, ref bool canCompile)
         {
             _ = ch == 'b'
-                ? sb.Append("(?:(?<=").Append(wordCharPattern).Append(")(?!").Append(wordCharPattern)
-                    .Append(")|(?<!").Append(wordCharPattern).Append(")(?=").Append(wordCharPattern).Append("))")
-                : sb.Append("(?:(?<=").Append(wordCharPattern).Append(")(?=").Append(wordCharPattern)
-                    .Append(")|(?<!").Append(wordCharPattern).Append(")(?!").Append(wordCharPattern).Append("))");
+                ? sb.Append("(?").Append(modifiers)
+                    .Append(":(?<=[").Append(wordCharPattern).Append("])(?![").Append(wordCharPattern)
+                    .Append("])|(?<![").Append(wordCharPattern).Append("])(?=[").Append(wordCharPattern).Append("]))")
+                : sb.Append("(?").Append(modifiers)
+                    .Append(":(?<=[").Append(wordCharPattern).Append("])(?=[").Append(wordCharPattern)
+                    .Append("])|(?<![").Append(wordCharPattern).Append("])(?![").Append(wordCharPattern).Append("]))");
 
             if (!s_canCompileNegativeLookaroundAssertions)
             {
