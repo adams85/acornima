@@ -845,6 +845,27 @@ public class AstToJavaScriptTests
     }
 
     [Test]
+    [Arguments("[,]")]
+    [Arguments("[,,]")]
+    [Arguments("[a,,]")]
+    [Arguments("[,a]")]
+    [Arguments("[a,,b]")]
+    [Arguments("[,]=a")]
+    [Arguments("[a,,]=b")]
+    [Arguments("var[a,,]=b")]
+    public void ToJavaScriptTest_OmittedArrayElements_ShouldBePreserved(string source)
+    {
+        var parser = new Parser();
+        var program = parser.ParseScript(source);
+
+        var code = AstToJavaScript.ToJavaScript(program);
+        Assert.Equal(source, code);
+
+        code = AstToJavaScript.ToJavaScript(program, format: true);
+        Assert.Equal(source, AstToJavaScript.ToJavaScript(parser.ParseScript(code)));
+    }
+
+    [Test]
     [Arguments("[a = b, c] = [];\n", false)]
     [Arguments("[a = (b, c)] = [];\n", false)]
     [Arguments("export default a, b;\n", true)]
