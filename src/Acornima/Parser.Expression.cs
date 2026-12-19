@@ -165,21 +165,9 @@ public partial class Parser
 
         EnterRecursion();
 
-        if (IsContextual("yield"))
+        if (IsContextual("yield") && InGenerator)
         {
-            if (InGenerator)
-            {
-                // Tokenizer's context tracking doesn't handle yield expressions in all cases. It's impossible to do that reliably
-                // (see also https://github.com/acornjs/acorn/pull/1443#issuecomment-5170294599). However, JSX parsing relies on
-                // this currently, so ensure the correct state.
-                _tokenizer._expressionAllowed = _tokenizer._trackRegExpContext;
-
-                return ExitRecursion(ParseYield(context));
-            }
-
-            // The tokenizer will assume an expression is allowed after
-            // `yield`, but this isn't that kind of yield
-            _tokenizer._expressionAllowed = false;
+            return ExitRecursion(ParseYield(context));
         }
 
         int oldParenAssign, oldTrailingComma;
@@ -436,11 +424,6 @@ public partial class Parser
         Operator op;
         if (IsContextual("await") && CanAwait)
         {
-            // Tokenizer's context tracking doesn't handle await expressions at all. It's impossible to do that reliably
-            // (see also https://github.com/acornjs/acorn/pull/1443#issuecomment-5170294599). However, JSX parsing relies on
-            // this currently, so ensure the correct state.
-            _tokenizer._expressionAllowed = _tokenizer._trackRegExpContext;
-
             EnterRecursion();
             expr = ExitRecursion(ParseAwait(context));
             sawUnary = true;
@@ -2197,7 +2180,7 @@ public partial class Parser
 
     private YieldExpression ParseYield(ExpressionContext context)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseYield = function`
+        // https://github.com/acornjs/acorn/blob/3b1c5128d46e4df539a096ce5e3852beec4a55da/acorn/src/expression.js > `pp.parseYield = function`
 
         if (_yieldPosition == 0)
         {
@@ -2205,6 +2188,12 @@ public partial class Parser
         }
 
         var startMarker = StartNode();
+
+        // Tokenizer's context tracking doesn't handle yield expressions in all cases. It's impossible to do that reliably
+        // (see also https://github.com/acornjs/acorn/pull/1443#issuecomment-5170294599). However, JSX parsing relies on
+        // this currently, so ensure the correct state.
+        _tokenizer._expressionAllowed = _tokenizer._trackRegExpContext;
+
         Next();
 
         bool @delegate;
@@ -2227,7 +2216,7 @@ public partial class Parser
 
     private AwaitExpression ParseAwait(ExpressionContext context)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseAwait = function`
+        // https://github.com/acornjs/acorn/blob/3b1c5128d46e4df539a096ce5e3852beec4a55da/acorn/src/expression.js > `pp.parseAwait = function`
 
         if (_awaitPosition == 0)
         {
@@ -2235,6 +2224,12 @@ public partial class Parser
         }
 
         var startMarker = StartNode();
+
+        // Tokenizer's context tracking doesn't handle await expressions at all. It's impossible to do that reliably
+        // (see also https://github.com/acornjs/acorn/pull/1443#issuecomment-5170294599). However, JSX parsing relies on
+        // this currently, so ensure the correct state.
+        _tokenizer._expressionAllowed = _tokenizer._trackRegExpContext;
+
         Next();
 
         var argument = ParseMaybeUnary(sawUnary: true, incDec: false, ref NullRef<DestructuringErrors>(), context);
