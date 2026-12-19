@@ -3921,6 +3921,8 @@ public partial class ParserTests
     [Arguments("script", "label: function x() {} /re/", EcmaVersion.ES5, true, null)]
     [Arguments("script", "1 ? 0 : function() {} / 2", EcmaVersion.ES5, false, null)]
     [Arguments("script", "1 ? 0 : function() {} / 2", EcmaVersion.ES5, true, null)]
+    [Arguments("script", "x = class extends a[1 ? 0 : 0] {} / 2", EcmaVersion.ES6, false, null)]
+    [Arguments("script", "x = class extends a[1 ? 0 : 0] {} / 2", EcmaVersion.ES6, true, null)]
     [Arguments("script", "x = yield / 2", EcmaVersion.ES6, false, null)]
     [Arguments("script", "x = yield / 2", EcmaVersion.ES6, true, null)]
     [Arguments("module", "x = await function() {} / 2", EcmaVersion.ES13, false, null)]

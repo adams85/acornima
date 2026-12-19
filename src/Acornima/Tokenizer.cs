@@ -1940,12 +1940,7 @@ public sealed partial class Tokenizer : ITokenizer
 
     internal static void UpdateContext_Colon(Tokenizer tokenizer, TokenType previousType)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokencontext.js > `tt.colon.updateContext = function`
-
-        if (tokenizer.CurrentContext.Kind == TokenContextKind.Function)
-        {
-            tokenizer._contextStack.Pop();
-        }
+        // https://github.com/acornjs/acorn/blob/9415d36c03bab91e1b5b50feb85ae87569eb1b61/acorn/src/tokencontext.js > `tt.colon.updateContext = function`
 
         tokenizer._expressionAllowed = true;
     }
