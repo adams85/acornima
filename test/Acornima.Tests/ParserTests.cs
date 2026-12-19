@@ -3917,6 +3917,10 @@ public partial class ParserTests
     [Arguments("script", "1\nawait/2", EcmaVersion.ES13, true, null)]
     [Arguments("module", "1\nawait/2", EcmaVersion.ES13, false, "Invalid regular expression: missing /")]
     [Arguments("module", "1\nawait/2", EcmaVersion.ES13, true, "Invalid regular expression: missing /")]
+    [Arguments("script", "label: function x() {} /re/", EcmaVersion.ES5, false, null)]
+    [Arguments("script", "label: function x() {} /re/", EcmaVersion.ES5, true, null)]
+    [Arguments("script", "1 ? 0 : function() {} / 2", EcmaVersion.ES5, false, null)]
+    [Arguments("script", "1 ? 0 : function() {} / 2", EcmaVersion.ES5, true, null)]
     public void ShouldHandleRegExpTrackingEdgeCases(string sourceType, string input, EcmaVersion ecmaVersion, bool useRegExpContextTracking, string? expectedError)
     {
         IParser parser = useRegExpContextTracking

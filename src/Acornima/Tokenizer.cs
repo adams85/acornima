@@ -1920,12 +1920,12 @@ public sealed partial class Tokenizer : ITokenizer
 
     internal static void UpdateContext_FunctionOrClass(Tokenizer tokenizer, TokenType previousType)
     {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokencontext.js > `tt._function.updateContext = tt._class.updateContext = function`
+        // https://github.com/acornjs/acorn/blob/df340053d461d27ce981e6368b662f7d5ae404c1/acorn/src/tokencontext.js > `tt._function.updateContext = tt._class.updateContext = function`
 
         if (previousType.BeforeExpression && previousType != TokenType.Else
             && !(previousType == TokenType.Semicolon && tokenizer.CurrentContext != TokenContext.ParensInStatement)
             && !(previousType == TokenType.Return && tokenizer._lastTokenEndLocation.Line != tokenizer._startLocation.Line)
-            && !((previousType == TokenType.Colon || previousType == TokenType.BraceLeft) && tokenizer.CurrentContext == TokenContext.BracketsInStatement))
+            && !((previousType == TokenType.Colon && !tokenizer._expressionAllowed || previousType == TokenType.BraceLeft) && tokenizer.CurrentContext == TokenContext.BracketsInStatement))
         {
             tokenizer._contextStack.Push(TokenContext.FunctionInExpression);
         }
