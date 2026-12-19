@@ -3609,7 +3609,7 @@ public partial class ParserTests
         Assert.Equal(1, stringPool.Count);
     }
 
-    private static Func<Parser, string, Node> GetParseActionFor(string sourceType)
+    private static Func<IParser, string, Node> GetParseActionFor(string sourceType)
     {
         return sourceType switch
         {
@@ -3620,7 +3620,7 @@ public partial class ParserTests
         };
     }
 
-    private static Func<Parser, string, int, int, Node> GetSliceParseActionFor(string sourceType)
+    private static Func<IParser, string, int, int, Node> GetSliceParseActionFor(string sourceType)
     {
         return sourceType switch
         {
@@ -3899,31 +3899,38 @@ public partial class ParserTests
     }
 
     [Test]
-    [Arguments("x = function(){} / 2", EcmaVersion.ES8, false, null)]
-    [Arguments("x = function(){} / 2", EcmaVersion.ES8, true, null)]
-    [Arguments("x = async function(){} / 2", EcmaVersion.ES8, false, null)]
-    [Arguments("x = async function(){} / 2", EcmaVersion.ES8, true, null)]
-    [Arguments("obj?.return / 2", EcmaVersion.ES11, false, null)]
-    [Arguments("obj?.return / 2", EcmaVersion.ES11, true, null)]
-    [Arguments("obj?.of / 2", EcmaVersion.ES11, false, null)]
-    [Arguments("obj?.of / 2", EcmaVersion.ES11, true, null)]
-    [Arguments("obj?.class + 1", EcmaVersion.ES11, false, null)]
-    [Arguments("obj?.class + 1", EcmaVersion.ES11, true, null)]
-    [Arguments("obj?.function + 1", EcmaVersion.ES11, false, null)]
-    [Arguments("obj?.function + 1", EcmaVersion.ES11, true, null)]
-    public void ShouldHandleRegExpTrackingEdgeCases(string input, EcmaVersion ecmaVersion, bool useRegExpContextTracking, string? expectedError)
+    [Arguments("script", "x = function(){} / 2", EcmaVersion.ES8, false, null)]
+    [Arguments("script", "x = function(){} / 2", EcmaVersion.ES8, true, null)]
+    [Arguments("script", "x = async function(){} / 2", EcmaVersion.ES8, false, null)]
+    [Arguments("script", "x = async function(){} / 2", EcmaVersion.ES8, true, null)]
+    [Arguments("script", "obj?.return / 2", EcmaVersion.ES11, false, null)]
+    [Arguments("script", "obj?.return / 2", EcmaVersion.ES11, true, null)]
+    [Arguments("script", "obj?.of / 2", EcmaVersion.ES11, false, null)]
+    [Arguments("script", "obj?.of / 2", EcmaVersion.ES11, true, null)]
+    [Arguments("script", "obj?.class + 1", EcmaVersion.ES11, false, null)]
+    [Arguments("script", "obj?.class + 1", EcmaVersion.ES11, true, null)]
+    [Arguments("script", "obj?.function + 1", EcmaVersion.ES11, false, null)]
+    [Arguments("script", "obj?.function + 1", EcmaVersion.ES11, true, null)]
+    [Arguments("script", "1\nof/2", EcmaVersion.ES6, false, null)]
+    [Arguments("script", "1\nof/2", EcmaVersion.ES6, true, null)]
+    [Arguments("script", "1\nawait/2", EcmaVersion.ES13, false, null)]
+    [Arguments("script", "1\nawait/2", EcmaVersion.ES13, true, null)]
+    [Arguments("module", "1\nawait/2", EcmaVersion.ES13, false, "Invalid regular expression: missing /")]
+    [Arguments("module", "1\nawait/2", EcmaVersion.ES13, true, "Invalid regular expression: missing /")]
+    public void ShouldHandleRegExpTrackingEdgeCases(string sourceType, string input, EcmaVersion ecmaVersion, bool useRegExpContextTracking, string? expectedError)
     {
         IParser parser = useRegExpContextTracking
             ? new JsxParser(new JsxParserOptions { EcmaVersion = ecmaVersion })
             : new Parser(new ParserOptions { EcmaVersion = ecmaVersion });
+        var parseAction = GetParseActionFor(sourceType);
 
         if (expectedError is null)
         {
-            Assert.NotNull(parser.ParseScript(input));
+            Assert.NotNull(parseAction(parser, input));
         }
         else
         {
-            var ex = Assert.Throws<SyntaxErrorException>(() => parser.ParseScript(input));
+            var ex = Assert.Throws<SyntaxErrorException>(() => parseAction(parser, input));
             Assert.Equal(expectedError, ex.Description);
         }
     }

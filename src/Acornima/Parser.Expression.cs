@@ -2108,7 +2108,7 @@ public partial class Parser
     // identifiers.
     private Identifier ParseIdentifier(bool liberal = false)
     {
-        // https://github.com/acornjs/acorn/blob/8.19.2/acorn/src/expression.js > `pp.parseIdent = function`, `pp.parseIdentNode = function`
+        // https://github.com/acornjs/acorn/blob/700ed603ab52d2768b612faade578d7544aba7be/acorn/src/expression.js > `pp.parseIdent = function`, `pp.parseIdentNode = function`
 
         // NOTE: `parseIdentNode` was merged into this method.
 
@@ -2147,6 +2147,8 @@ public partial class Parser
         {
             return Unexpected<Identifier>();
         }
+
+        _tokenizer._expressionAllowed = false;
 
         Next(ignoreEscapeSequenceInKeyword: liberal);
 
