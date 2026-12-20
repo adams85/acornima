@@ -226,16 +226,6 @@ public partial class AstToJavaScriptConverter
         _currentExpressionFlags = originalExpressionFlags;
     }
 
-    private void WriteOmittedLastElementComma(int index, int count)
-    {
-        // A comma after the last element is not counted as an element, so an omitted last element needs a comma of its own,
-        // e.g. [a,,] has 2 elements but [a,] has only 1.
-        if (index == count - 1)
-        {
-            Writer.WritePunctuator(",", TokenFlags.Trailing, ref _writeContext);
-        }
-    }
-
     private void VisitImportAttributes(in NodeList<ImportAttribute> nodeList)
     {
         // https://github.com/tc39/proposal-import-attributes#import-statements

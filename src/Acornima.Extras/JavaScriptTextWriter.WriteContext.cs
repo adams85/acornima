@@ -88,10 +88,10 @@ public partial class JavaScriptTextWriter
 
         private readonly NodePropertyListValueHelper EnsureNodePropertyListValueAccessor()
         {
-            if (_nodePropertyListValueHelper is not null)
+            if (_nodePropertyListValueHelper is { } listValueHelper)
             {
                 Debug.Assert(_nodePropertyAccessor?.GetType() is { IsGenericType: true });
-                return _nodePropertyListValueHelper;
+                return listValueHelper;
             }
 
             EnsureNodePropertyAccessor();

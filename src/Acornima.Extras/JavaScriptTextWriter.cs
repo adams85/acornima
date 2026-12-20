@@ -492,10 +492,22 @@ public partial class JavaScriptTextWriter
             WritePunctuator(")", TokenFlags.Trailing, ref context);
         }
 
+        TokenFlags separatorFlags;
         if (index < count - 1)
         {
-            WritePunctuator(",", TokenFlags.InBetween | TokenFlags.TrailingSpaceRecommended, ref context);
+            separatorFlags = TokenFlags.InBetween | TokenFlags.TrailingSpaceRecommended;
         }
+        else if (context.Node.Type == NodeType.ArrayExpression && context.GetNodePropertyListValue<Expression?>()[index] is null)
+        {
+            // A comma after the last element is not counted as an element, so an omitted last element needs a comma of its own.
+            separatorFlags = TokenFlags.Trailing;
+        }
+        else
+        {
+            return;
+        }
+
+        WritePunctuator(",", separatorFlags, ref context);
     }
 
     public virtual void EndExpressionList(int count, ref WriteContext context) { }
@@ -510,9 +522,24 @@ public partial class JavaScriptTextWriter
 
     public virtual void EndAuxiliaryNodeListItem<T>(int index, int count, string separator, object? nodeContext, ref WriteContext context) where T : Node?
     {
-        if (separator.Length > 0 && index < count - 1)
+        if (separator.Length > 0)
         {
-            WritePunctuator(separator, TokenFlags.InBetween | TokenFlags.TrailingSpaceRecommended, ref context);
+            TokenFlags separatorFlags;
+            if (index < count - 1)
+            {
+                separatorFlags = TokenFlags.InBetween | TokenFlags.TrailingSpaceRecommended;
+            }
+            else if (context.Node.Type == NodeType.ArrayPattern && context.GetNodePropertyListValue<Node?>()[index] is null)
+            {
+                // A comma after the last element is not counted as an element, so an omitted last element needs a comma of its own.
+                separatorFlags = TokenFlags.Trailing;
+            }
+            else
+            {
+                return;
+            }
+
+            WritePunctuator(separator, separatorFlags, ref context);
         }
     }
 

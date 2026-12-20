@@ -150,7 +150,6 @@ public partial class AstToJavaScriptConverter : AstVisitor
 
                 _writeContext.SetNodePropertyItemIndex(i);
                 Writer.StartExpressionListItem(i, node.Elements.Count, (JavaScriptTextWriter.ExpressionFlags)_currentExpressionFlags, ref _writeContext);
-                WriteOmittedLastElementComma(i, node.Elements.Count);
                 Writer.EndExpressionListItem(i, node.Elements.Count, (JavaScriptTextWriter.ExpressionFlags)_currentExpressionFlags, ref _writeContext);
 
                 _currentExpressionFlags = originalExpressionFlags;
@@ -208,7 +207,6 @@ public partial class AstToJavaScriptConverter : AstVisitor
 
                 _writeContext.SetNodePropertyItemIndex(i);
                 Writer.StartAuxiliaryNodeListItem<Node?>(i, node.Elements.Count, separator: ",", _currentAuxiliaryNodeContext, ref _writeContext);
-                WriteOmittedLastElementComma(i, node.Elements.Count);
                 Writer.EndAuxiliaryNodeListItem<Node?>(i, node.Elements.Count, separator: ",", _currentAuxiliaryNodeContext, ref _writeContext);
 
                 _currentAuxiliaryNodeContext = originalAuxiliaryNodeContext;
