@@ -123,6 +123,7 @@ public sealed partial class Parser : IParser, StackGuard.IRecursionDepthProvider
     {
         Tokenizer CreateTokenizer(TokenizerOptions tokenizerOptions);
 
+        bool IsExprAtomStart();
         Expression ParseExprAtom();
     }
 }

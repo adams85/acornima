@@ -39,6 +39,12 @@ public sealed class JsxParser : IParser, IExtension
     public Expression ParseExpression(string input, int start, int length, string? sourceFile = null, bool strict = false)
         => _parser.ParseExpression(input, start, length, sourceFile, strict);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsTagStart(Tokenizer tokenizer)
+        => tokenizer._type == TokenType.Relational && "<".Equals(tokenizer._value.Value) && tokenizer.CharCodeAtPosition() != '!';
+
+    bool IExtension.IsExprAtomStart() => IsTagStart(_parser._tokenizer);
+
     Expression IExtension.ParseExprAtom()
     {
         // https://github.com/acornjs/acorn-jsx/blob/f5c107b85872230d5016dbb97d71788575cda9c3/index.js > `parseExprAtom(refShortHandDefaultPos) {`
@@ -51,28 +57,17 @@ public sealed class JsxParser : IParser, IExtension
             startMarker = _parser.StartNode();
             return ParseText(startMarker);
         }
-        else if (tokenizer._type == JsxTokenType.TagStart)
+        else if (IsTagStart(tokenizer))
         {
-            goto ParseElement;
-        }
-        else if (tokenizer._type == TokenType.Relational && "<".Equals(tokenizer._value.Value) && tokenizer.CharCodeAtPosition() != '!')
-        {
-            tokenizer._position -= 1;
-            tokenizer._expressionAllowed = true;
-            tokenizer._extension!.ReadToken(tokenizer.CurrentContext);
+            // If a less-than operator appears in an expression position, re-read it as a JSX tag instead.
+            tokenizer.FinishToken(JsxTokenType.TagStart, tokenizer._value);
 
-            if (tokenizer._type == JsxTokenType.TagStart)
-            {
-                goto ParseElement;
-            }
+            startMarker = _parser.StartNode();
+            _parser.Next();
+            return ParseElement(startMarker);
         }
 
         return _parser.Unexpected<Expression>();
-
-    ParseElement:
-        startMarker = _parser.StartNode();
-        _parser.Next();
-        return ParseElement(startMarker);
     }
 
     // Parse JSX text
@@ -306,8 +301,10 @@ public sealed class JsxParser : IParser, IExtension
             }
             return node;
         }
-        else if (tokenizer._type == JsxTokenType.TagStart)
+        else if (IsTagStart(tokenizer))
         {
+            tokenizer.FinishToken(JsxTokenType.TagStart, tokenizer._value);
+
             startMarker = _parser.StartNode();
             _parser.Next();
             return ParseElement(startMarker);

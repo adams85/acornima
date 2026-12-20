@@ -25,17 +25,19 @@ public sealed partial class Tokenizer : ITokenizer
     internal readonly IExtension? _extension;
     internal StackGuard.IRecursionDepthProvider? _recursionDepthProvider;
     internal RegExpParser? _regExpParser;
+    private readonly Action<TokenType>? _updateContext;
     internal readonly bool _trackRegExpContext;
-    private readonly bool _standaloneMode;
 
     internal Tokenizer(TokenizerOptions options, IExtension? extension, bool standaloneMode = false)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _extension = extension;
+        _updateContext = extension is null
+            ? (standaloneMode ? UpdateContext : null)
+            : (standaloneMode ? extension.UpdateContext : extension.UpdateContextMinimal);
+        _trackRegExpContext = standaloneMode;
         _input = null!;
         _type = null!;
-        _trackRegExpContext = standaloneMode || _extension is not null && _extension.RequiresRegExpContextTracking;
-        _standaloneMode = standaloneMode;
     }
 
     public Tokenizer(string input)
@@ -88,37 +90,50 @@ public sealed partial class Tokenizer : ITokenizer
         _strict = _inModule || context.Strict;
         _requireValidEscapeSequenceInTemplate = context.RequireValidEscapeSequenceInTemplate;
 
+        _lastTokenEnd = _end;
+        _lastTokenStart = _start;
+        _lastTokenEndLocation = _endLocation;
+        _lastTokenStartLocation = _startLocation;
+
+        NextToken();
+
         // NOTE: Originally, in acornjs this callback fires with an EOF before the first actual token.
         // This behavior doesn't seem useful, so we change it.
 
-        if (_options._onToken is not { } onToken)
+        if (_options._onToken is { } onToken && _type != TokenType.EOF)
         {
-            _lastTokenEnd = _end;
-            _lastTokenStart = _start;
-            _lastTokenEndLocation = _endLocation;
-            _lastTokenStartLocation = _startLocation;
-
-            NextToken();
+            onToken(Current);
         }
-        else
+    }
+
+    internal void NextInternal(in TokenizerContext context = default)
+    {
+        // This is an alternative version of Next, used internally when a parser drives the tokenizer.
+
+        if (!context.IgnoreEscapeSequenceInKeyword && _type.Keyword is not null && _containsEscape)
         {
-            if (!_standaloneMode && _type != TokenType.EOF)
-            {
-                onToken(Current);
-            }
-
-            _lastTokenEnd = _end;
-            _lastTokenStart = _start;
-            _lastTokenEndLocation = _endLocation;
-            _lastTokenStartLocation = _startLocation;
-
-            NextToken();
-
-            if (_standaloneMode && _type != TokenType.EOF)
-            {
-                onToken(Current);
-            }
+            // RaiseRecoverable(_start, "Escape sequence in keyword " + _type.Label); // original acornjs error reporting
+            RaiseRecoverable(_start, InvalidEscapedReservedWord);
         }
+
+        _strict = _inModule || context.Strict;
+        _requireValidEscapeSequenceInTemplate = context.RequireValidEscapeSequenceInTemplate;
+
+        // NOTE: The ambiguity between regular expression literals and division operators in the grammar can only be
+        // fully disambiguated with context, i.e., during parsing. To report tokens correctly, we need to defer it until
+        // the next token is found.
+
+        if (_options._onToken is { } onToken && _type != TokenType.EOF)
+        {
+            onToken(Current);
+        }
+
+        _lastTokenEnd = _end;
+        _lastTokenStart = _start;
+        _lastTokenEndLocation = _endLocation;
+        _lastTokenStartLocation = _startLocation;
+
+        NextToken();
     }
 
     // Read a single token, updating the token-related properties.
@@ -512,22 +527,18 @@ public sealed partial class Tokenizer : ITokenizer
         _type = type;
         _value = value;
 
-        if (_trackRegExpContext)
+        if (_updateContext is null)
         {
-            if (_extension is null)
+            Debug.Assert(!_trackRegExpContext && _extension is null);
+
+            if (_type.Kind == TokenKind.Punctuator)
             {
-                UpdateContext(prevType);
-            }
-            else
-            {
-                _extension.UpdateContext(prevType);
+                UpdateContextMinimal(prevType);
             }
         }
-        else if (_type.Kind == TokenKind.Punctuator)
+        else
         {
-            Debug.Assert(_extension is null || !_extension.RequiresRegExpContextTracking);
-
-            UpdateContextMinimal(prevType);
+            _updateContext(prevType);
         }
 
         return true;
@@ -1763,12 +1774,14 @@ public sealed partial class Tokenizer : ITokenizer
     internal void UpdateContextMinimal(TokenType previousType)
     {
         // The minimal context tracking necessary for dealing with nested template literals.
-        // Should be used when the tokenizer doesn't need to deal with regex disambiguation
-        // (i.e. when the tokenizer is not used in standalone mode and the user doesn't care about tokens either).
+        // Should be used when the tokenizer doesn't need to deal with regex disambiguation,
+        // i.e., when the tokenizer is driven by a parser.
 
         if (_type == TokenType.BraceLeft)
         {
-            _contextStack.Push(TokenContext.BracketsInStatement);
+            // NOTE: Since '}' may be the matching pair of '${' or '{', we need to track both.
+            // However, it doesn't matter here whether '{' starts a statement block or an object expression.
+            _contextStack.Push(TokenContext.BracketsInExpression);
         }
         else if (_type == TokenType.BraceRight)
         {
@@ -1810,18 +1823,6 @@ public sealed partial class Tokenizer : ITokenizer
         else
         {
             _expressionAllowed = currentType.BeforeExpression;
-        }
-    }
-
-    // Used to handle edge cases when token context could not be inferred correctly during tokenization phase
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void OverrideContext(TokenContext context)
-    {
-        // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/tokencontext.js > `pp.overrideContext = function`
-
-        if (_trackRegExpContext)
-        {
-            _contextStack.PeekRef() = context;
         }
     }
 
@@ -2415,9 +2416,8 @@ public sealed partial class Tokenizer : ITokenizer
 
     internal interface IExtension
     {
-        bool RequiresRegExpContextTracking { get; }
-
         void ReadToken(TokenContext currentContext);
         void UpdateContext(TokenType previousType);
+        void UpdateContextMinimal(TokenType previousType);
     }
 }

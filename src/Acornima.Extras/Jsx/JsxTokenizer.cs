@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Text;
 using Acornima.Helpers;
 
@@ -35,8 +36,6 @@ public sealed class JsxTokenizer : ITokenizer, IExtension
     {
         _tokenizer.ResetInternal(input, start, length, sourceType, sourceFile);
     }
-
-    bool IExtension.RequiresRegExpContextTracking => true;
 
     public string Input => _tokenizer.Input;
     public Range Range => _tokenizer.Range;
@@ -125,8 +124,10 @@ public sealed class JsxTokenizer : ITokenizer, IExtension
                     case '{':
                         if (position == start)
                         {
-                            if (ch == '<' && _tokenizer._expressionAllowed)
+                            if (ch == '<')
                             {
+                                Debug.Assert(!_tokenizer._trackRegExpContext || _tokenizer._expressionAllowed);
+
                                 ++position;
                                 return _tokenizer.FinishToken(JsxTokenType.TagStart, ((char)ch).ToStringCached());
                             }
@@ -319,6 +320,40 @@ public sealed class JsxTokenizer : ITokenizer, IExtension
 
         ++_tokenizer._currentLine;
         _tokenizer._lineStart = position;
+    }
+
+    void IExtension.UpdateContextMinimal(TokenType previousType)
+    {
+        // The minimal context tracking necessary for dealing with nested template literals and JSX syntax.
+        // Should be used when the tokenizer doesn't need to deal with regex disambiguation,
+        // i.e., when the tokenizer is driven by a parser.
+
+        var type = _tokenizer._type;
+        if (type.Kind == TokenKind.Punctuator)
+        {
+            if (type == JsxTokenType.TagStart)
+            {
+                _tokenizer._contextStack.Push(JsxTokenContext.InExpression); // treat as beginning of JSX expression
+                _tokenizer._contextStack.Push(JsxTokenContext.InOpeningTag); // start opening tag context
+            }
+            else if (type == JsxTokenType.TagEnd)
+            {
+                var @out = _tokenizer._contextStack.Pop();
+                if (@out == JsxTokenContext.InOpeningTag && previousType == TokenType.Slash || @out == JsxTokenContext.InClosingTag)
+                {
+                    _tokenizer._contextStack.Pop();
+                }
+            }
+            else if (type == TokenType.Slash && previousType == JsxTokenType.TagStart)
+            {
+                _tokenizer._contextStack.Pop();
+                _tokenizer._contextStack.PeekRef() = JsxTokenContext.InClosingTag;
+            }
+            else
+            {
+                _tokenizer.UpdateContextMinimal(previousType);
+            }
+        }
     }
 
     void IExtension.UpdateContext(TokenType previousType)

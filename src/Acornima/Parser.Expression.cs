@@ -917,7 +917,8 @@ public partial class Parser
 
                 if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES8 && !containsEsc && id.Name == "async" && !CanInsertSemicolon() && _tokenizer._type == TokenType.Function)
                 {
-                    _tokenizer.OverrideContext(TokenContext.FunctionInExpression);
+                    // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
+
                     Next();
                     return (FunctionExpression)ParseFunction(startMarker, FunctionOrClassFlags.None, isAsync: true, context & ~ExpressionContext.ForNew);
                 }
@@ -1027,7 +1028,7 @@ public partial class Parser
                 return expr;
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.BraceLeft:
-                _tokenizer.OverrideContext(TokenContext.BracketsInExpression);
+                // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
 
                 SkipInit(out canBeArrow); // used as a dummy storage in this case to avoid repeated branching
                 isInPattern = ref (!IsNullRef(ref destructuringErrors) && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6
@@ -1046,13 +1047,12 @@ public partial class Parser
                 return ParseTemplate(isTagged: false);
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.Slash:
-                // If a division operator appears in an expression position, the
-                // tokenizer got confused (or configured not to track regexps at all), and we force it to read a regexp instead.
+                // If a division operator appears in an expression position, re-read it as a regexp instead.
                 _tokenizer.ReadRegExp();
                 goto case TokenKind.RegExpLiteral;
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.Assign && "/=".Equals(_tokenizer._value.Value):
-                _tokenizer._position -= 1;
+                _tokenizer._position--;
                 _tokenizer.ReadRegExp();
                 goto case TokenKind.RegExpLiteral;
 
@@ -2106,32 +2106,14 @@ public partial class Parser
         {
             name = _tokenizer._type.Label;
 
-            if (_tokenizer._trackRegExpContext)
-            {
-                if (!liberal && _tokenizer._containsEscape)
-                {
-                    RaiseRecoverable(_tokenizer._start, InvalidEscapedReservedWord);
-                }
-
-                // To fix https://github.com/acornjs/acorn/issues/575
-                // `class` and `function` keywords push new context into `_state.ContextStack`.
-                // But there is no chance to pop the context if the keyword is consumed as an identifier such as a property name.
-                // If the previous token is a dot or `?.`, this does not apply because the context-managing code already ignored
-                // the keyword.
-                if (_tokenizer._type.Keyword.Value is Keyword.Class or Keyword.Function
-                    && _tokenizer._input.SliceBetween(_tokenizer._lastTokenStart, _tokenizer._lastTokenEnd) is not ("." or "?."))
-                {
-                    _tokenizer._contextStack.Pop();
-                }
-                _tokenizer._type = TokenType.Name;
-            }
+            // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
         }
         else
         {
             return Unexpected<Identifier>();
         }
 
-        _tokenizer._expressionAllowed = false;
+        // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
 
         Next(ignoreEscapeSequenceInKeyword: liberal);
 
@@ -2189,10 +2171,7 @@ public partial class Parser
 
         var startMarker = StartNode();
 
-        // Tokenizer's context tracking doesn't handle yield expressions in all cases. It's impossible to do that reliably
-        // (see also https://github.com/acornjs/acorn/pull/1443#issuecomment-5170294599). However, JSX parsing relies on
-        // this currently, so ensure the correct state.
-        _tokenizer._expressionAllowed = _tokenizer._trackRegExpContext;
+        // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
 
         Next();
 
@@ -2200,7 +2179,9 @@ public partial class Parser
         Expression? argument;
         if (_tokenizer._type == TokenType.Semicolon || CanInsertSemicolon()
             || !_tokenizer._type.StartsExpression && _tokenizer._type != TokenType.Star
-                && !(_tokenizer._type == TokenType.Slash || _tokenizer._type == TokenType.Assign && "/=".Equals(_tokenizer._value.Value)))
+                && !(_tokenizer._type == TokenType.Slash
+                    || _tokenizer._type == TokenType.Assign && "/=".Equals(_tokenizer._value.Value)
+                    || _extension is not null && _extension.IsExprAtomStart()))
         {
             @delegate = false;
             argument = null;
@@ -2225,10 +2206,7 @@ public partial class Parser
 
         var startMarker = StartNode();
 
-        // Tokenizer's context tracking doesn't handle await expressions at all. It's impossible to do that reliably
-        // (see also https://github.com/acornjs/acorn/pull/1443#issuecomment-5170294599). However, JSX parsing relies on
-        // this currently, so ensure the correct state.
-        _tokenizer._expressionAllowed = _tokenizer._trackRegExpContext;
+        // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
 
         Next();
 

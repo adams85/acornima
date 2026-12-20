@@ -53,9 +53,9 @@ public partial class Tokenizer
     internal Position _lastTokenStartLocation, _lastTokenEndLocation;
     internal int _lastTokenStart, _lastTokenEnd;
 
-    // The context stack is used to superficially track syntactic
-    // context to predict whether a regular expression is allowed in a
-    // given position.
+    // The context stack is used to superficially track syntactic context
+    // to handle nested template literals and, in standalone mode,
+    // to predict whether a regular expression is allowed in a given position.
     internal ArrayList<TokenContext> _contextStack;
     internal bool _expressionAllowed;
 
