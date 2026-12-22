@@ -904,6 +904,25 @@ public class AstToJavaScriptTests
     }
 
     [Test]
+    [Arguments("(\"use strict\");with(a);")]
+    [Arguments("\"a\";(\"use strict\");with(a);")]
+    [Arguments("function f(){(\"use strict\");with(a);}")]
+    [Arguments("x=()=>{(\"use strict\");with(a);}")]
+    [Arguments("\"use strict\";a")]
+    [Arguments("function f(){\"use strict\";a}")]
+    public void ToJavaScriptTest_ParenthesizedStringStatement_ShouldNotBecomeDirective(string source)
+    {
+        var parser = new Parser();
+        var program = parser.ParseScript(source);
+
+        var code = AstToJavaScript.ToJavaScript(program);
+        Assert.Equal(source, code);
+
+        code = AstToJavaScript.ToJavaScript(program, format: true);
+        Assert.Equal(source, AstToJavaScript.ToJavaScript(parser.ParseScript(code)));
+    }
+
+    [Test]
     [Arguments("[a = b, c] = [];\n", false)]
     [Arguments("[a = (b, c)] = [];\n", false)]
     [Arguments("export default a, b;\n", true)]

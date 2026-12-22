@@ -753,8 +753,11 @@ public partial class AstToJavaScriptConverter : AstVisitor
     {
         Writer.SpaceRecommendedAfterLastToken();
 
+        // A string literal that is not a directive must be parenthesized, otherwise it could become one, e.g. ("use strict");
+        var expressionNeedsParens = node is not Directive && node.Expression is StringLiteral;
+
         _writeContext.SetNodeProperty(nameof(node.Expression), static node => node.As<ExpressionStatement>().Expression);
-        VisitRootExpression(node.Expression, ExpressionFlags.IsInsideStatementExpression | RootExpressionFlags(needsParens: false));
+        VisitRootExpression(node.Expression, ExpressionFlags.IsInsideStatementExpression | RootExpressionFlags(needsParens: expressionNeedsParens));
 
         StatementNeedsSemicolon();
 
