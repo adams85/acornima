@@ -64,6 +64,8 @@ public partial class AstToJavaScriptConverter
 
         IsInsideStatementExpression = 1 << 31, // automatically propagated to sub-expressions
 
-        IsInPotentiallyAmbiguousContext = IsInAmbiguousInOperatorContext | IsInsideArrowFunctionBody | IsInsideDecorator | IsInsideNewCallee | IsInsideLeftHandSideExpression | IsInsideStatementExpression | IsInsideExportDefaultExpression | IsInsideForLoopHead,
+        IsInPotentiallyAmbiguousContext =
+            IsInsideExportDefaultExpression | IsInsideDecorator | IsInsideForLoopHead | IsInAmbiguousInOperatorContext
+            | IsInsideArrowFunctionBody | IsInsideNewCallee | IsInsideLeftHandSideExpression | IsInsideStatementExpression,
     }
 }

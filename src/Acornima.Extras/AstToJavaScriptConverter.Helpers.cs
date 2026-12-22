@@ -303,8 +303,9 @@ public partial class AstToJavaScriptConverter
     {
         // https://tc39.es/ecma262/#sec-for-statement
         // https://tc39.es/ecma262/#sec-for-in-and-for-of-statements
-        // An expression starting with `let` would be read as a declaration (`for (let[0];;)`, `for (let[0] in x)`)
-        // or is not allowed at all (`for (let.x of y)`).
+
+        // An expression starting with `let` must be parenthesized as it would otherwise be parsed as a
+        // declaration (`for (let[0];;)`, `for (let[0] in x)`) or is not allowed at all (`for (let.x of y)`).
 
         return node is Identifier { Name: "let" };
     }
