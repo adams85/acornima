@@ -48,6 +48,8 @@ public partial class AstToJavaScriptConverter
 
         IsInsideDecorator = 1 << 22, // automatically propagated to sub-expressions
 
+        IsInsideForLoopHead = 1 << 23, // automatically propagated to sub-expressions
+
         IsInAmbiguousInOperatorContext = 1 << 24, // automatically propagated to sub-expressions
 
         IsLeftMostInArrowFunctionBody = 1 << 25,  // automatically combined and propagated to sub-expressions
@@ -62,6 +64,6 @@ public partial class AstToJavaScriptConverter
 
         IsInsideStatementExpression = 1 << 31, // automatically propagated to sub-expressions
 
-        IsInPotentiallyAmbiguousContext = IsInAmbiguousInOperatorContext | IsInsideArrowFunctionBody | IsInsideDecorator | IsInsideNewCallee | IsInsideLeftHandSideExpression | IsInsideStatementExpression | IsInsideExportDefaultExpression,
+        IsInPotentiallyAmbiguousContext = IsInAmbiguousInOperatorContext | IsInsideArrowFunctionBody | IsInsideDecorator | IsInsideNewCallee | IsInsideLeftHandSideExpression | IsInsideStatementExpression | IsInsideExportDefaultExpression | IsInsideForLoopHead,
     }
 }

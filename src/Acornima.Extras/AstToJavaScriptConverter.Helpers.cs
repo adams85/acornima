@@ -144,6 +144,7 @@ public partial class AstToJavaScriptConverter
             var isAmbiguousExpression = flags.HasFlag(ExpressionFlags.IsLeftMost) &&
                 (flags.HasFlagFast(ExpressionFlags.IsInsideStatementExpression) && ExpressionIsAmbiguousAsStatementExpression(node) ||
                  flags.HasFlagFast(ExpressionFlags.IsInsideExportDefaultExpression) && ExpressionIsAmbiguousAsExportDefaultExpression(node) ||
+                 flags.HasFlagFast(ExpressionFlags.IsInsideForLoopHead) && ExpressionIsAmbiguousInForLoopHead(node) ||
                  flags.HasFlagFast(ExpressionFlags.IsInsideDecorator) && DecoratorLeftMostExpressionIsParenthesized(node, isRoot: flags.HasFlagFast(ExpressionFlags.IsRootExpression)));
 
             isAmbiguousExpression = isAmbiguousExpression ||
@@ -298,6 +299,16 @@ public partial class AstToJavaScriptConverter
         return false;
     }
 
+    protected virtual bool ExpressionIsAmbiguousInForLoopHead(Expression node)
+    {
+        // https://tc39.es/ecma262/#sec-for-statement
+        // https://tc39.es/ecma262/#sec-for-in-and-for-of-statements
+        // An expression starting with `let` would be read as a declaration (`for (let[0];;)`, `for (let[0] in x)`)
+        // or is not allowed at all (`for (let.x of y)`).
+
+        return node is Identifier { Name: "let" };
+    }
+
     protected virtual bool ExpressionIsAmbiguousAsArrowFunctionBody(Expression node)
     {
         switch (node.Type)
@@ -315,6 +326,7 @@ public partial class AstToJavaScriptConverter
         switch (node.Type)
         {
             case NodeType.CallExpression:
+            case NodeType.ImportExpression:
                 return true;
         }
 

@@ -788,7 +788,7 @@ public partial class AstToJavaScriptConverter : AstVisitor
         }
         else if (node.Left is Expression leftExpression)
         {
-            VisitRootExpression(leftExpression, RootExpressionFlags(needsParens: false));
+            VisitRootExpression(leftExpression, ExpressionFlags.IsInsideForLoopHead | RootExpressionFlags(needsParens: false));
         }
         else
         {
@@ -830,7 +830,9 @@ public partial class AstToJavaScriptConverter : AstVisitor
         }
         else if (node.Left is Expression leftExpression)
         {
-            VisitRootExpression(leftExpression, RootExpressionFlags(needsParens: false));
+            // `for (async of x)` is not allowed (it would be ambiguous with an async arrow function), but `for await (async of x)` is.
+            var leftNeedsParens = !node.Await && leftExpression is Identifier { Name: "async" };
+            VisitRootExpression(leftExpression, ExpressionFlags.IsInsideForLoopHead | RootExpressionFlags(needsParens: leftNeedsParens));
         }
         else
         {
@@ -868,7 +870,7 @@ public partial class AstToJavaScriptConverter : AstVisitor
             }
             else
             {
-                VisitRootExpression(node.Init.As<Expression>(), ExpressionFlags.IsInAmbiguousInOperatorContext | RootExpressionFlags(needsParens: false));
+                VisitRootExpression(node.Init.As<Expression>(), ExpressionFlags.IsInAmbiguousInOperatorContext | ExpressionFlags.IsInsideForLoopHead | RootExpressionFlags(needsParens: false));
             }
         }
 
