@@ -12,6 +12,7 @@ public abstract partial class Test262Test
         "decorators",
         "source-phase-imports",
         "import-defer",
+        "regexp-buffer-boundaries",
     };
 
     public static bool TestsExperimentalFeature(Test262File file)

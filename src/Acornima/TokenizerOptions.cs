@@ -112,4 +112,10 @@ public record class TokenizerOptions
         // NOTE: Dynamic import, which is part of this feature, is only available since ES2020.
         return _ecmaVersion >= EcmaVersion.ES11 && (_experimentalESFeatures & ExperimentalESFeatures.DeferImportEvaluation) != 0;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool AllowRegExpBufferBoundaries()
+    {
+        return (_experimentalESFeatures & ExperimentalESFeatures.RegExpBufferBoundaries) != 0;
+    }
 }
