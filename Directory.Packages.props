@@ -33,6 +33,12 @@
     <PackageVersion Include="xunit.analyzers" Version="2.2.0" />
     <PackageVersion Include="xunit.v3.assert" Version="4.0.2" />
   </ItemGroup>
+  <ItemGroup Label="Pinned transitive dependencies">
+    <PackageVersion Include="YamlDotNet" Version="18.1.2">
+      <!-- Referenced by Test262Harness -->
+      <!-- Pinned due to https://github.com/advisories/GHSA-r5w3-c3gf-w53h -->
+    </PackageVersion>
+  </ItemGroup>
   <ItemGroup Label="Global private assets">
     <GlobalPackageReference Include="PolySharp" Version="1.16.0" />
   </ItemGroup>
