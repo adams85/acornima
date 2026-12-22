@@ -359,11 +359,11 @@ public partial class AstToJavaScriptConverter : AstVisitor
             if (
                 // The operand of unary operators cannot be an exponentiation without grouping.
                 // E.g. -1 ** 2 is syntactically unambiguous but the language requires (-1) ** 2 instead.
-                node.Operator == Operator.Exponentiation && node.Left.Type is NodeType.UnaryExpression or NodeType.AwaitExpression ||
+                node.Operator == Operator.Exponentiation && node.Left.Type is NodeType.UnaryExpression or NodeType.AwaitExpression
                 // Logical expressions which mix nullish coalescing and logical AND/OR operators (e.g. (a ?? b) || c or (a && b) ?? c)
                 // needs to be parenthesized despite the operator of the parenthesized sub-expression having the same or higher precedence.
-                node.Operator == Operator.NullishCoalescing && node.Left is LogicalExpression { Operator: Operator.LogicalAnd or Operator.LogicalOr } ||
-                node.Operator is Operator.LogicalAnd or Operator.LogicalOr && node.Left is LogicalExpression { Operator: Operator.NullishCoalescing })
+                || node.Operator == Operator.NullishCoalescing && node.Left is LogicalExpression { Operator: Operator.LogicalAnd or Operator.LogicalOr }
+                || node.Operator is Operator.LogicalAnd or Operator.LogicalOr && node.Left is LogicalExpression { Operator: Operator.NullishCoalescing })
             {
                 operationFlags |= BinaryOperationFlags.LeftOperandNeedsParens;
             }
@@ -1237,9 +1237,9 @@ public partial class AstToJavaScriptConverter : AstVisitor
         var operationFlags = BinaryOperandsNeedParens(node, node.Object, node.Property);
 
         // Cases like 1.toString() must be disambiguated with parentheses.
-        if (!operationFlags.HasFlagFast(BinaryOperationFlags.LeftOperandNeedsParens) &&
-            node is { Computed: false, Optional: false, Object: NumericLiteral numericLiteral } &&
-            numericLiteral.Raw.IndexOf('.') < 0)
+        if (!operationFlags.HasFlagFast(BinaryOperationFlags.LeftOperandNeedsParens)
+            && node is { Computed: false, Optional: false, Object: NumericLiteral numericLiteral }
+            && numericLiteral.Raw.IndexOf('.') < 0)
         {
             operationFlags |= BinaryOperationFlags.LeftOperandNeedsParens;
         }

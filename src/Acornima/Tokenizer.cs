@@ -1991,8 +1991,8 @@ public sealed partial class Tokenizer : ITokenizer
             && previousType != TokenType.Dot && previousType != TokenType.QuestionDot
             && tokenizer._value.Value is string value)
         {
-            if (value == "of" && !tokenizer._expressionAllowed ||
-                value == "yield" && tokenizer.InGeneratorContext())
+            if (value == "of" && !tokenizer._expressionAllowed
+                || value == "yield" && tokenizer.InGeneratorContext())
             {
                 allowed = true;
             }

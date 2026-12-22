@@ -77,12 +77,11 @@ public readonly struct Position : IEquatable<Position>, IComparable<Position>
 
     public int CompareTo(Position other)
     {
-        return
-            Line < other.Line ? -1 :
-            Line > other.Line ? 1 :
-            Column < other.Column ? -1 :
-            Column > other.Column ? 1 :
-            0;
+        return Line < other.Line ? -1
+            : Line > other.Line ? 1
+            : Column < other.Column ? -1
+            : Column > other.Column ? 1
+            : 0;
     }
 
     public static bool operator ==(Position left, Position right)

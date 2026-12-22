@@ -115,9 +115,9 @@ public partial class ParserTests
         var filename = Path.GetFileNameWithoutExtension(jsFilePath);
 
         var isModule =
-            filename.Contains("module") ||
-            filename.Contains("export") ||
-            filename.Contains("import");
+            filename.Contains("module")
+            || filename.Contains("export")
+            || filename.Contains("import");
 
         if (!filename.Contains(".module"))
         {
@@ -193,8 +193,8 @@ public partial class ParserTests
         }
 
         invalid |=
-            filename.Contains("error") ||
-            filename.Contains("invalid") && (!filename.Contains("invalid-yield-object-") && !filename.Contains("attribute-invalid-entity"));
+            filename.Contains("error")
+            || filename.Contains("invalid") && (!filename.Contains("invalid-yield-object-") && !filename.Contains("attribute-invalid-entity"));
 
         if (!invalid)
         {

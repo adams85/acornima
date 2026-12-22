@@ -35,9 +35,8 @@ public class StringMatcherGenerator : IIncrementalGenerator
 
     private static bool IsSyntaxTargetForGeneration(SyntaxNode node, CancellationToken cancellationToken)
     {
-        return
-            node is MethodDeclarationSyntax methodDeclarationSyntax &&
-            methodDeclarationSyntax.Body is null;
+        return node is MethodDeclarationSyntax methodDeclarationSyntax
+            && methodDeclarationSyntax.Body is null;
     }
 
     private static StringMatcherMethod? GetSemanticTargetForGeneration(GeneratorSyntaxContext context, CancellationToken cancellationToken)
@@ -402,8 +401,8 @@ public class StringMatcherGenerator : IIncrementalGenerator
         {
             sb.AppendLiteral(discriminator).Append(" => ");
 
-            if (subGroup.Length == 1 ||
-                discriminatorIndex == length - 1) // Guard against duplicate strings.
+            if (subGroup.Length == 1
+                || discriminatorIndex == length - 1) // Guard against duplicate strings.
             {
                 var item = subGroup.First();
                 if (discriminatorIndex < length - 1)

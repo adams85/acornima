@@ -181,10 +181,9 @@ public partial class Tokenizer
             {
                 // 0. Handle edge cases
 
-                switch (
-                    normalizedSet.Length == 0 ? isInverted :
-                    normalizedSet.Length == 1 && normalizedSet[0].Start == 0 && normalizedSet[0].End == UnicodeHelper.LastCodePoint ? !isInverted :
-                    (bool?)null)
+                switch (normalizedSet.Length == 0 ? isInverted
+                    : normalizedSet.Length == 1 && normalizedSet[0].Start == 0 && normalizedSet[0].End == UnicodeHelper.LastCodePoint ? !isInverted
+                    : (bool?)null)
                 {
                     case false:
                         sb.Append(MatchNoneRegex);

@@ -507,20 +507,19 @@ public abstract class JavaScriptTextFormatter : JavaScriptTextWriter
 
     protected virtual bool ShouldWrapExpressionInParensAnyway(Expression expression, ExpressionFlags flags, ref WriteContext context)
     {
-        return
-            LastTokenKind == TokenKind.Punctuator &&
-            LastTokenFlags.HasFlagFast(TokenFlags.IsUnaryOperator) &&
-            (expression is NonUpdateUnaryExpression unaryExpression &&
-                !(NonUpdateUnaryExpression.OperatorToString(unaryExpression.Operator) ?? throw new InvalidOperationException(ExtrasExceptionMessages.InvalidUnaryOperator))[0].IsBasicLatinLetter() ||
-             expression is UpdateExpression { Prefix: true } updateExpression &&
-                !(UpdateExpression.OperatorToString(updateExpression.Operator) ?? throw new InvalidOperationException(ExtrasExceptionMessages.InvalidUnaryOperator))[0].IsBasicLatinLetter());
+        return LastTokenKind == TokenKind.Punctuator
+            && LastTokenFlags.HasFlagFast(TokenFlags.IsUnaryOperator)
+            && (expression is NonUpdateUnaryExpression unaryExpression
+                    && !(NonUpdateUnaryExpression.OperatorToString(unaryExpression.Operator) ?? throw new InvalidOperationException(ExtrasExceptionMessages.InvalidUnaryOperator))[0].IsBasicLatinLetter()
+                || expression is UpdateExpression { Prefix: true } updateExpression
+                    && !(UpdateExpression.OperatorToString(updateExpression.Operator) ?? throw new InvalidOperationException(ExtrasExceptionMessages.InvalidUnaryOperator))[0].IsBasicLatinLetter());
     }
 
     public override void StartAuxiliaryNodeListItem<T>(int index, int count, string separator, object? nodeContext, ref WriteContext context)
     {
-        if (typeof(T) == typeof(SwitchCase) ||
-            context.Node.Type == NodeType.ClassBody ||
-            context.Node.Type == NodeType.ObjectExpression && count >= MultiLineObjectLiteralThreshold)
+        if (typeof(T) == typeof(SwitchCase)
+            || context.Node.Type == NodeType.ClassBody
+            || context.Node.Type == NodeType.ObjectExpression && count >= MultiLineObjectLiteralThreshold)
         {
             WriteIndent();
         }
@@ -530,8 +529,8 @@ public abstract class JavaScriptTextFormatter : JavaScriptTextWriter
     {
         base.EndAuxiliaryNodeListItem<T>(index, count, separator, nodeContext, ref context);
 
-        if (context.Node.Type == NodeType.ClassBody ||
-            context.Node.Type == NodeType.ObjectExpression && count >= MultiLineObjectLiteralThreshold)
+        if (context.Node.Type == NodeType.ClassBody
+            || context.Node.Type == NodeType.ObjectExpression && count >= MultiLineObjectLiteralThreshold)
         {
             WriteEndOfLine();
         }

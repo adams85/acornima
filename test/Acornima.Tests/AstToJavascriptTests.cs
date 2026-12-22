@@ -929,9 +929,9 @@ public class AstToJavaScriptTests
         public static NodeTypeEqualityComparer Default = new NodeTypeEqualityComparer();
 
         public bool Equals(Node? x, Node? y) =>
-            x is null && y is null ? true :
-            x is null || y is null ? false :
-            x.Type == y.Type;
+            x is null && y is null ? true
+            : x is null || y is null ? false
+            : x.Type == y.Type;
 
         public int GetHashCode(Node? obj) => obj?.GetHashCode() ?? 0;
     }
@@ -1000,16 +1000,16 @@ public class AstToJavaScriptTests
 
         var filename = Path.GetFileNameWithoutExtension(jsFilePath);
 
-        if (filename.Contains("error") ||
-            filename.Contains("invalid") && (!filename.Contains("invalid-yield-object-") && !filename.Contains("attribute-invalid-entity")))
+        if (filename.Contains("error")
+            || filename.Contains("invalid") && (!filename.Contains("invalid-yield-object-") && !filename.Contains("attribute-invalid-entity")))
         {
             return;
         }
 
         var isModule =
-            filename.Contains("module") ||
-            filename.Contains("export") ||
-            filename.Contains("import");
+            filename.Contains("module")
+            || filename.Contains("export")
+            || filename.Contains("import");
 
         if (!filename.Contains(".module"))
         {

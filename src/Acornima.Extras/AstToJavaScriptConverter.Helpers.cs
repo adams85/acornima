@@ -110,10 +110,10 @@ public partial class AstToJavaScriptConverter
     protected ExpressionFlags PropagateExpressionFlags(ExpressionFlags flags)
     {
         const ExpressionFlags isLeftMostFlags =
-            ExpressionFlags.IsLeftMost |
-            ExpressionFlags.IsLeftMostInArrowFunctionBody |
-            ExpressionFlags.IsLeftMostInNewCallee |
-            ExpressionFlags.IsLeftMostInLeftHandSideExpression;
+            ExpressionFlags.IsLeftMost
+            | ExpressionFlags.IsLeftMostInArrowFunctionBody
+            | ExpressionFlags.IsLeftMostInNewCallee
+            | ExpressionFlags.IsLeftMostInLeftHandSideExpression;
 
         // Combines IsLeftMost* flags of parent and current statement to determine their effective values for the current expression tree.
         if (_currentExpressionFlags.HasFlagFast(ExpressionFlags.NeedsParens) || !flags.HasFlagFast(ExpressionFlags.IsLeftMost))
@@ -141,20 +141,20 @@ public partial class AstToJavaScriptConverter
         // Puts the left-most expression in parentheses if necessary (in cases where it would be interpreted differently without parentheses).
         if ((flags & ExpressionFlags.IsInPotentiallyAmbiguousContext) != 0)
         {
-            var isAmbiguousExpression = flags.HasFlag(ExpressionFlags.IsLeftMost) &&
-                (flags.HasFlagFast(ExpressionFlags.IsInsideStatementExpression) && ExpressionIsAmbiguousAsStatementExpression(node) ||
-                 flags.HasFlagFast(ExpressionFlags.IsInsideExportDefaultExpression) && ExpressionIsAmbiguousAsExportDefaultExpression(node) ||
-                 flags.HasFlagFast(ExpressionFlags.IsInsideForLoopHead) && ExpressionIsAmbiguousInForLoopHead(node) ||
-                 flags.HasFlagFast(ExpressionFlags.IsInsideDecorator) && DecoratorLeftMostExpressionIsParenthesized(node, isRoot: flags.HasFlagFast(ExpressionFlags.IsRootExpression)));
+            var isAmbiguousExpression = flags.HasFlag(ExpressionFlags.IsLeftMost)
+                && (flags.HasFlagFast(ExpressionFlags.IsInsideStatementExpression) && ExpressionIsAmbiguousAsStatementExpression(node)
+                    || flags.HasFlagFast(ExpressionFlags.IsInsideExportDefaultExpression) && ExpressionIsAmbiguousAsExportDefaultExpression(node)
+                    || flags.HasFlagFast(ExpressionFlags.IsInsideForLoopHead) && ExpressionIsAmbiguousInForLoopHead(node)
+                    || flags.HasFlagFast(ExpressionFlags.IsInsideDecorator) && DecoratorLeftMostExpressionIsParenthesized(node, isRoot: flags.HasFlagFast(ExpressionFlags.IsRootExpression)));
 
-            isAmbiguousExpression = isAmbiguousExpression ||
-                flags.HasFlagFast(ExpressionFlags.IsInsideArrowFunctionBody | ExpressionFlags.IsLeftMostInArrowFunctionBody) && ExpressionIsAmbiguousAsArrowFunctionBody(node) ||
-                flags.HasFlagFast(ExpressionFlags.IsInsideNewCallee | ExpressionFlags.IsLeftMostInNewCallee) && ExpressionIsAmbiguousAsNewCallee(node) ||
-                flags.HasFlagFast(ExpressionFlags.IsInsideLeftHandSideExpression | ExpressionFlags.IsLeftMostInLeftHandSideExpression) && LeftHandSideExpressionIsParenthesized(node);
+            isAmbiguousExpression = isAmbiguousExpression
+                || flags.HasFlagFast(ExpressionFlags.IsInsideArrowFunctionBody | ExpressionFlags.IsLeftMostInArrowFunctionBody) && ExpressionIsAmbiguousAsArrowFunctionBody(node)
+                || flags.HasFlagFast(ExpressionFlags.IsInsideNewCallee | ExpressionFlags.IsLeftMostInNewCallee) && ExpressionIsAmbiguousAsNewCallee(node)
+                || flags.HasFlagFast(ExpressionFlags.IsInsideLeftHandSideExpression | ExpressionFlags.IsLeftMostInLeftHandSideExpression) && LeftHandSideExpressionIsParenthesized(node);
 
             // Edge case: for (var a = b = (c in d in e) in x);
-            isAmbiguousExpression = isAmbiguousExpression ||
-                flags.HasFlagFast(ExpressionFlags.IsInAmbiguousInOperatorContext) && node is NonLogicalBinaryExpression { Operator: Operator.In };
+            isAmbiguousExpression = isAmbiguousExpression
+                || flags.HasFlagFast(ExpressionFlags.IsInAmbiguousInOperatorContext) && node is NonLogicalBinaryExpression { Operator: Operator.In };
 
             if (isAmbiguousExpression)
             {

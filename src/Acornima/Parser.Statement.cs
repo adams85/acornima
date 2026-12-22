@@ -563,8 +563,8 @@ public partial class Parser
             initStartMarker = StartNode();
 
             declarationKind =
-                isLet ? VariableDeclarationKind.Let :
-                _tokenizer._type.Keyword!.Value == Keyword.Var ? VariableDeclarationKind.Var
+                isLet ? VariableDeclarationKind.Let
+                : _tokenizer._type.Keyword!.Value == Keyword.Var ? VariableDeclarationKind.Var
                 : VariableDeclarationKind.Const;
 
             Next();

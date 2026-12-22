@@ -24,9 +24,9 @@ public partial class VisitationBoilerplateGenerator
         sb.IncreaseIndent();
 
         var visitMethodModifiers =
-            astVisitorInfo.VisitorTypeName is { TypeKind: TypeKind.Interface } ? "public virtual" :
-            astVisitorInfo is { VisitorTypeName: null, Kind: VisitorKind.Visitor } ? "protected internal virtual" :
-            "protected internal override";
+            astVisitorInfo.VisitorTypeName is { TypeKind: TypeKind.Interface } ? "public virtual"
+            : astVisitorInfo is { VisitorTypeName: null, Kind: VisitorKind.Visitor } ? "protected internal virtual"
+            : "protected internal override";
 
         var (visitMethodFilter, visitMethodBodyAppender) = astVisitorInfo.Kind switch
         {
