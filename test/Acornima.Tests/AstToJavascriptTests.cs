@@ -866,6 +866,44 @@ public class AstToJavaScriptTests
     }
 
     [Test]
+    [Arguments("new (import('x'));", "new(import('x'))")]
+    [Arguments("new (import('x').y)();", "new(import('x')).y")]
+    public void ToJavaScriptTest_AmbiguousNewCallee_ShouldBeParenthesized(string source, string expectedCode)
+    {
+        var parser = new Parser();
+        var program = parser.ParseScript(source);
+
+        var code = AstToJavaScript.ToJavaScript(program);
+        Assert.Equal(expectedCode, code);
+        Assert.Equal(expectedCode, AstToJavaScript.ToJavaScript(parser.ParseScript(code)));
+
+        code = AstToJavaScript.ToJavaScript(program, format: true);
+        Assert.Equal(expectedCode, AstToJavaScript.ToJavaScript(parser.ParseScript(code)));
+    }
+
+    [Test]
+    [Arguments("for ((async) of a);", "for((async)of a);")]
+    [Arguments("for (\\u0061sync of a);", "for((async)of a);")]
+    [Arguments("async function f() { for await (async of a); }", "async function f(){for await(async of a);}")]
+    [Arguments("for (async.x of a);", "for(async.x of a);")]
+    [Arguments("for ((let).x of a);", "for((let).x of a);")]
+    [Arguments("for ((let)[0] of a);", "for((let)[0]of a);")]
+    [Arguments("for ((let)[0] in a);", "for((let)[0]in a);")]
+    [Arguments("for ((let)[0];;);", "for((let)[0];;);")]
+    public void ToJavaScriptTest_AmbiguousForLoopHead_ShouldBeParenthesized(string source, string expectedCode)
+    {
+        var parser = new Parser();
+        var program = parser.ParseScript(source);
+
+        var code = AstToJavaScript.ToJavaScript(program);
+        Assert.Equal(expectedCode, code);
+        Assert.Equal(expectedCode, AstToJavaScript.ToJavaScript(parser.ParseScript(code)));
+
+        code = AstToJavaScript.ToJavaScript(program, format: true);
+        Assert.Equal(expectedCode, AstToJavaScript.ToJavaScript(parser.ParseScript(code)));
+    }
+
+    [Test]
     [Arguments("[a = b, c] = [];\n", false)]
     [Arguments("[a = (b, c)] = [];\n", false)]
     [Arguments("export default a, b;\n", true)]
