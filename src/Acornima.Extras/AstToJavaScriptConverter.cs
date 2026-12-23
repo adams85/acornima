@@ -753,8 +753,11 @@ public partial class AstToJavaScriptConverter : AstVisitor
     {
         Writer.SpaceRecommendedAfterLastToken();
 
+        // A string literal that is not a directive must be parenthesized in a directive prologue, otherwise it would become a directive.
+        var expressionNeedsParens = node.Expression is StringLiteral && node is not Directive && _currentStatementFlags.HasFlagFast(StatementFlags.IsInDirectivePrologue);
+
         _writeContext.SetNodeProperty(nameof(node.Expression), static node => node.As<ExpressionStatement>().Expression);
-        VisitRootExpression(node.Expression, ExpressionFlags.IsInsideStatementExpression | RootExpressionFlags(needsParens: false));
+        VisitRootExpression(node.Expression, ExpressionFlags.IsInsideStatementExpression | RootExpressionFlags(needsParens: expressionNeedsParens));
 
         StatementNeedsSemicolon();
 
@@ -784,7 +787,7 @@ public partial class AstToJavaScriptConverter : AstVisitor
 
         if (node.Left is VariableDeclaration variableDeclaration)
         {
-            VisitStatement(variableDeclaration, StatementFlags.NestedVariableDeclaration);
+            VisitStatement(variableDeclaration, StatementFlags.IsNestedVariableDeclaration);
         }
         else if (node.Left is Expression leftExpression)
         {
@@ -826,7 +829,7 @@ public partial class AstToJavaScriptConverter : AstVisitor
 
         if (node.Left is VariableDeclaration variableDeclaration)
         {
-            VisitStatement(variableDeclaration, StatementFlags.NestedVariableDeclaration);
+            VisitStatement(variableDeclaration, StatementFlags.IsNestedVariableDeclaration);
         }
         else if (node.Left is Expression leftExpression)
         {
@@ -866,7 +869,7 @@ public partial class AstToJavaScriptConverter : AstVisitor
         {
             if (node.Init is VariableDeclaration variableDeclaration)
             {
-                VisitStatement(variableDeclaration, StatementFlags.NestedVariableDeclaration);
+                VisitStatement(variableDeclaration, StatementFlags.IsNestedVariableDeclaration);
             }
             else
             {
@@ -903,7 +906,14 @@ public partial class AstToJavaScriptConverter : AstVisitor
 
     protected internal override object? VisitFunctionBody(FunctionBody node)
     {
-        return VisitBlockStatement(node);
+        _writeContext.SetNodeProperty(nameof(node.Body), static node => ref node.As<BlockStatement>().Body);
+        Writer.StartBlock(node.Body.Count, ref _writeContext);
+
+        VisitStatementListWithDirectivePrologue(in node.Body);
+
+        Writer.EndBlock(node.Body.Count, ref _writeContext);
+
+        return node;
     }
 
     protected internal override object? VisitFunctionDeclaration(FunctionDeclaration node)
@@ -1456,7 +1466,7 @@ public partial class AstToJavaScriptConverter : AstVisitor
     protected internal override object? VisitProgram(Program node)
     {
         _writeContext.SetNodeProperty(nameof(node.Body), static node => ref node.As<Program>().Body);
-        VisitStatementList(in node.Body);
+        VisitStatementListWithDirectivePrologue(in node.Body);
 
         return node;
     }
@@ -1768,11 +1778,11 @@ public partial class AstToJavaScriptConverter : AstVisitor
     {
         _writeContext.SetNodeProperty(nameof(node.Kind), static node => node.As<VariableDeclaration>().Kind);
         Writer.WriteKeyword(VariableDeclaration.GetVariableDeclarationKindToken(node.Kind),
-            _currentStatementFlags.HasFlagFast(StatementFlags.NestedVariableDeclaration).ToFlag(TokenFlags.TrailingSpaceRecommended, TokenFlags.SurroundingSpaceRecommended), ref _writeContext);
+            _currentStatementFlags.HasFlagFast(StatementFlags.IsNestedVariableDeclaration).ToFlag(TokenFlags.TrailingSpaceRecommended, TokenFlags.SurroundingSpaceRecommended), ref _writeContext);
 
         _writeContext.SetNodeProperty(nameof(node.Declarations), static node => ref node.As<VariableDeclaration>().Declarations);
 
-        if (!_currentStatementFlags.HasFlagFast(StatementFlags.NestedVariableDeclaration))
+        if (!_currentStatementFlags.HasFlagFast(StatementFlags.IsNestedVariableDeclaration))
         {
             VisitAuxiliaryNodeList(in node.Declarations, separator: ",");
 

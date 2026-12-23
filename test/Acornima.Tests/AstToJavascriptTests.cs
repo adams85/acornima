@@ -904,6 +904,38 @@ public class AstToJavaScriptTests
     }
 
     [Test]
+    [Arguments("('use strict');with(a);")]
+    [Arguments("function f(){('use strict');with(a);}")]
+    [Arguments("(function f(){('use strict');with(a);})")]
+    [Arguments("x=()=>{('use strict');with(a);}")]
+    [Arguments("x={get a(){('use strict');with(a);}}")]
+    [Arguments("'a';('use strict');with(a);")]
+    [Arguments("'use strict';a")]
+    [Arguments("function f(){'use strict';a}")]
+    [Arguments("'use strict';;'use strict'")]
+    [Arguments("function f(){'use strict';;'use strict'}")]
+    [Arguments("0;'b'")]
+    [Arguments("()=>{0;'b'}")]
+    [Arguments("('a');'b'")]
+    [Arguments("()=>{('a');'b'}")]
+    [Arguments("'a';'b';('c');'d'")]
+    [Arguments("()=>{'a';'b';('c');'d'}")]
+    [Arguments("{'a'}")]
+    [Arguments("switch(a){case 0:'a'}")]
+    [Arguments("class A{static{'a'}}")]
+    public void ToJavaScriptTest_StringLiteralStatement_ShouldBeParenthesizedInDirectivePrologue(string source)
+    {
+        var parser = new Parser();
+        var program = parser.ParseScript(source);
+
+        var code = AstToJavaScript.ToJavaScript(program);
+        Assert.Equal(source, code);
+
+        code = AstToJavaScript.ToJavaScript(program, format: true);
+        Assert.Equal(source, AstToJavaScript.ToJavaScript(parser.ParseScript(code)));
+    }
+
+    [Test]
     [Arguments("[a = b, c] = [];\n", false)]
     [Arguments("[a = (b, c)] = [];\n", false)]
     [Arguments("export default a, b;\n", true)]
