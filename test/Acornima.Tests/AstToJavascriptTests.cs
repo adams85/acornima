@@ -904,19 +904,26 @@ public class AstToJavaScriptTests
     }
 
     [Test]
-    [Arguments("(\"use strict\");with(a);")]
-    [Arguments("\"a\";(\"use strict\");with(a);")]
-    [Arguments("function f(){(\"use strict\");with(a);}")]
-    [Arguments("x=()=>{(\"use strict\");with(a);}")]
-    [Arguments("\"use strict\";a")]
-    [Arguments("function f(){\"use strict\";a}")]
-    [Arguments("\"use strict\";;\"use strict\"")]
-    [Arguments("(\"a\");\"b\"")]
-    [Arguments("x={get a(){\"a\";(\"b\");\"c\"}}")]
-    [Arguments("{\"a\"}")]
-    [Arguments("switch(a){case 0:\"a\"}")]
-    [Arguments("class A{static{\"a\"}}")]
-    public void ToJavaScriptTest_StringStatement_ShouldBeParenthesizedOnlyInDirectivePosition(string source)
+    [Arguments("('use strict');with(a);")]
+    [Arguments("function f(){('use strict');with(a);}")]
+    [Arguments("(function f(){('use strict');with(a);})")]
+    [Arguments("x=()=>{('use strict');with(a);}")]
+    [Arguments("x={get a(){('use strict');with(a);}}")]
+    [Arguments("'a';('use strict');with(a);")]
+    [Arguments("'use strict';a")]
+    [Arguments("function f(){'use strict';a}")]
+    [Arguments("'use strict';;'use strict'")]
+    [Arguments("function f(){'use strict';;'use strict'}")]
+    [Arguments("0;'b'")]
+    [Arguments("()=>{0;'b'}")]
+    [Arguments("('a');'b'")]
+    [Arguments("()=>{('a');'b'}")]
+    [Arguments("'a';'b';('c');'d'")]
+    [Arguments("()=>{'a';'b';('c');'d'}")]
+    [Arguments("{'a'}")]
+    [Arguments("switch(a){case 0:'a'}")]
+    [Arguments("class A{static{'a'}}")]
+    public void ToJavaScriptTest_StringLiteralStatement_ShouldBeParenthesizedInDirectivePrologue(string source)
     {
         var parser = new Parser();
         var program = parser.ParseScript(source);

@@ -23,7 +23,8 @@ public partial class AstToJavaScriptConverter
         IsRightMost = JavaScriptTextWriter.StatementFlags.IsRightMost,
         IsStatementBody = JavaScriptTextWriter.StatementFlags.IsStatementBody,
 
-        NestedVariableDeclaration = 1 << 16,
+        IsNestedVariableDeclaration = 1 << 16,
+        IsInDirectivePrologue = 1 << 17,
     }
 
     [Flags]

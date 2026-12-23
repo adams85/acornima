@@ -79,6 +79,27 @@ public partial class AstToJavaScriptConverter
         Writer.EndStatementList(nodeList.Count, ref _writeContext);
     }
 
+    protected void VisitStatementListWithDirectivePrologue(in NodeList<Statement> nodeList)
+    {
+        Writer.StartStatementList(nodeList.Count, ref _writeContext);
+
+        _currentStatementFlags |= StatementFlags.IsInDirectivePrologue;
+
+        for (var i = 0; i < nodeList.Count; i++)
+        {
+            var node = nodeList[i];
+            VisitStatementListItem(node, i, nodeList.Count, static (@this, _, index, count) =>
+                @this._currentStatementFlags & StatementFlags.IsInDirectivePrologue | (index == count - 1).ToFlag(StatementFlags.IsRightMost | StatementFlags.MayOmitRightMostSemicolon));
+
+            if (_currentStatementFlags.HasFlagFast(StatementFlags.IsInDirectivePrologue) && node is not Directive)
+            {
+                _currentStatementFlags &= ~StatementFlags.IsInDirectivePrologue;
+            }
+        }
+
+        Writer.EndStatementList(nodeList.Count, ref _writeContext);
+    }
+
     protected void VisitStatementListItem(Statement node, int index, int count, Func<AstToJavaScriptConverter, Statement, int, int, StatementFlags> getCombinedFlags)
     {
         var originalStatementFlags = _currentStatementFlags;
@@ -94,26 +115,6 @@ public partial class AstToJavaScriptConverter
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void StatementNeedsSemicolon() => _currentStatementFlags |= StatementFlags.NeedsSemicolon;
-
-    private bool IsInDirectivePosition(ExpressionStatement node)
-    {
-        if (ParentNode is not (Program or FunctionBody))
-        {
-            // A statement converted on its own is at the beginning of the output.
-            return ParentNode is null;
-        }
-
-        // Only directives may precede a statement in a directive position.
-        foreach (var statement in ParentNode.ChildNodes)
-        {
-            if (statement is not Directive)
-            {
-                return statement == node;
-            }
-        }
-
-        return false;
-    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected static ExpressionFlags RootExpressionFlags(bool needsParens)
