@@ -910,7 +910,13 @@ public class AstToJavaScriptTests
     [Arguments("x=()=>{(\"use strict\");with(a);}")]
     [Arguments("\"use strict\";a")]
     [Arguments("function f(){\"use strict\";a}")]
-    public void ToJavaScriptTest_ParenthesizedStringStatement_ShouldNotBecomeDirective(string source)
+    [Arguments("\"use strict\";;\"use strict\"")]
+    [Arguments("(\"a\");\"b\"")]
+    [Arguments("x={get a(){\"a\";(\"b\");\"c\"}}")]
+    [Arguments("{\"a\"}")]
+    [Arguments("switch(a){case 0:\"a\"}")]
+    [Arguments("class A{static{\"a\"}}")]
+    public void ToJavaScriptTest_StringStatement_ShouldBeParenthesizedOnlyInDirectivePosition(string source)
     {
         var parser = new Parser();
         var program = parser.ParseScript(source);

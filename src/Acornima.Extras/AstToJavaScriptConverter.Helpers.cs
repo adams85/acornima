@@ -95,6 +95,26 @@ public partial class AstToJavaScriptConverter
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void StatementNeedsSemicolon() => _currentStatementFlags |= StatementFlags.NeedsSemicolon;
 
+    private bool IsInDirectivePosition(ExpressionStatement node)
+    {
+        if (ParentNode is not (Program or FunctionBody))
+        {
+            // A statement converted on its own is at the beginning of the output.
+            return ParentNode is null;
+        }
+
+        // Only directives may precede a statement in a directive position.
+        foreach (var statement in ParentNode.ChildNodes)
+        {
+            if (statement is not Directive)
+            {
+                return statement == node;
+            }
+        }
+
+        return false;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected static ExpressionFlags RootExpressionFlags(bool needsParens)
     {
