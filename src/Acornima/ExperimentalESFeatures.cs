@@ -22,7 +22,13 @@ public enum ExperimentalESFeatures
     /// </summary>
     DeferImportEvaluation = 1 << 6,
 
+    /// <summary>
+    /// Regular expression buffer boundaries feature as specified by this <seealso href="https://github.com/tc39/proposal-regexp-buffer-boundaries">proposal</seealso>.
+    /// </summary>
+    RegExpBufferBoundaries = 1 << 7,
+
     All = Decorators
         | SourcePhaseImports
         | DeferImportEvaluation
+        | RegExpBufferBoundaries
 }

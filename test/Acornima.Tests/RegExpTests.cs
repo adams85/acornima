@@ -143,6 +143,65 @@ public partial class RegExpTests
         Assert.Throws<SyntaxErrorException>(() => parser.Validate());
     }
 
+    // === RegExp Buffer Boundaries (\A, \z, \Z) ===
+
+    [Test]
+    [Arguments(@"\A", null)]
+    [Arguments(@"\z", null)]
+    [Arguments(@"\Z", null)]
+    [Arguments(@"\Aa|b\z", null)]
+    [Arguments(@"(?m:\Aa\Z)", null)]
+    [Arguments(@"(?<!\A)a(?!\z)", null)]
+    [Arguments(@"(?:\A)*", null)]
+    [Arguments(@"\A*", nameof(SyntaxErrorMessages.RegExpNothingToRepeat))]
+    [Arguments(@"\z+", nameof(SyntaxErrorMessages.RegExpNothingToRepeat))]
+    [Arguments(@"\Z?", nameof(SyntaxErrorMessages.RegExpNothingToRepeat))]
+    [Arguments(@"\A{1}", nameof(SyntaxErrorMessages.RegExpNothingToRepeat))]
+    [Arguments(@"[\A]", nameof(SyntaxErrorMessages.RegExpInvalidEscape))]
+    [Arguments(@"[^\Z]", nameof(SyntaxErrorMessages.RegExpInvalidEscape))]
+    [Arguments(@"[a-\z]", nameof(SyntaxErrorMessages.RegExpInvalidEscape))]
+    public void ShouldValidateRegExpBufferBoundaries(string pattern, string? expectedErrorCode)
+    {
+        foreach (var flags in new[] { "u", "v", "um", "vm" })
+        {
+            var parser = CreateRegExpParser(pattern, flags, new TokenizerOptions { ExperimentalESFeatures = ExperimentalESFeatures.RegExpBufferBoundaries });
+
+            if (expectedErrorCode is null)
+            {
+                parser.Validate();
+            }
+            else
+            {
+                var ex = Assert.Throws<SyntaxErrorException>(() => parser.Validate());
+                Assert.Equal(expectedErrorCode, ex.Error.Code);
+            }
+        }
+    }
+
+    [Test]
+    [Arguments(@"\A")]
+    [Arguments(@"\z")]
+    [Arguments(@"\Z")]
+    public void ShouldRejectRegExpBufferBoundariesWhenFeatureDisabled(string pattern)
+    {
+        foreach (var flags in new[] { "u", "v" })
+        {
+            var parser = CreateRegExpParser(pattern, flags, new TokenizerOptions { ExperimentalESFeatures = ExperimentalESFeatures.None });
+
+            var ex = Assert.Throws<SyntaxErrorException>(() => parser.Validate());
+            Assert.Equal(nameof(SyntaxErrorMessages.RegExpInvalidEscape), ex.Error.Code);
+        }
+    }
+
+    // Without flag u or v, \A, \z and \Z are identity escapes, so they can be quantified and used in a character class.
+    [Test]
+    [Arguments(ExperimentalESFeatures.None)]
+    [Arguments(ExperimentalESFeatures.RegExpBufferBoundaries)]
+    public void ShouldAcceptRegExpBufferBoundariesAsIdentityEscapesInLegacyMode(ExperimentalESFeatures experimentalESFeatures)
+    {
+        CreateRegExpParser(@"\A+[\z]\Z", "", new TokenizerOptions { ExperimentalESFeatures = experimentalESFeatures }).Validate();
+    }
+
     private static Tokenizer.RegExpParser CreateRegExpParser(string pattern, string flags, TokenizerOptions tokenizerOptions)
     {
         var tokenizer = new Tokenizer(string.Empty, tokenizerOptions);
