@@ -46,6 +46,11 @@ public enum ExperimentalESFeatures
     /// </summary>
     DeferImportEvaluation = 1 << 6,
 
+    /// <summary>
+    /// Regular expression buffer boundaries feature as specified by this <seealso href="https://github.com/tc39/proposal-regexp-buffer-boundaries">proposal</seealso>.
+    /// </summary>
+    RegExpBufferBoundaries = 1 << 7,
+
     All = Decorators
 #pragma warning disable CS0618 // Type or member is obsolete
         | ImportAttributes
@@ -55,4 +60,5 @@ public enum ExperimentalESFeatures
 #pragma warning restore CS0618 // Type or member is obsolete
         | SourcePhaseImports
         | DeferImportEvaluation
+        | RegExpBufferBoundaries
 }

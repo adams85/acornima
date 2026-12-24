@@ -280,6 +280,11 @@ public partial class Tokenizer
                     isQuantifiable = false;
                     break;
 
+                // Assertion -> \A | \z | \Z
+                case 'A' or 'z' or 'Z' when !WithinSet && _tokenizer._options.AllowRegExpBufferBoundaries():
+                    isQuantifiable = false;
+                    break;
+
                 default:
                     if (!TryGetSimpleEscapeCharCode(ch, WithinSet, out charCode))
                     {
