@@ -92,7 +92,7 @@ public partial class ParserTests
 #if DEBUG
         const int depth = 340;
 #else
-        const int depth = 920;
+        const int depth = 930;
 #endif
         var input = $"if ({new string('(', depth)}true{new string(')', depth)}) {{ }}";
         parser.ParseScript(input);

@@ -9,7 +9,6 @@ namespace Acornima.Tests;
 
 public partial class ParserTests
 {
-
     #region Keywords
 
     private static IEnumerable<string> GetAllReservedWords()

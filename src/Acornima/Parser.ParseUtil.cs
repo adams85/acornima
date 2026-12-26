@@ -342,37 +342,62 @@ public partial class Parser
 
         if (_options._onNode is { } onNode)
         {
-            InvokeDeferredOnNode(expr, onNode);
+            InvokeDeferredOnNodeForPatternLike(expr, onNode);
         }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void FinalizeAsExpression(ReadOnlySpan<Expression?> exprList, ref DestructuringErrors destructuringErrors)
+    private void FinalizeAsExpression(ReadOnlySpan<Expression> exprList, ref DestructuringErrors destructuringErrors, bool deferOnNode = false)
     {
         CheckExpressionErrors(ref destructuringErrors);
 
-        if (_options._onNode is { } onNode)
+        if (_options._onNode is { } onNode && !deferOnNode)
         {
-            InvokeDeferredOnNode(exprList, onNode);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private void FinalizeAsExpressionIfDestructuring(Expression expr, ref DestructuringErrors destructuringErrors, int nodeStart = 0)
-    {
-        if (!Unsafe.IsNullRef(ref destructuringErrors))
-        {
-            CheckExpressionErrors(ref destructuringErrors, nodeStart);
-
-            if (_options._onNode is { } onNode)
+            foreach (var expr in exprList)
             {
-                InvokeDeferredOnNode(expr, onNode);
+                if (expr is SpreadElement spreadElement)
+                {
+                    InvokeDeferredOnNodeForPatternLike(spreadElement.Argument, onNode);
+                    InvokeDeferredOnNode(spreadElement, onNode);
+                }
+                else
+                {
+                    InvokeDeferredOnNodeForPatternLike(expr, onNode);
+                }
             }
         }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void FinalizeAsExpressionAndReportUnexpected(ref DestructuringErrors destructuringErrors)
+    private void FinalizeAsExpressionIfDestructuring(Expression expr, ref DestructuringErrors destructuringErrors)
+    {
+        if (!Unsafe.IsNullRef(ref destructuringErrors))
+        {
+            CheckExpressionErrors(ref destructuringErrors);
+
+            if (_options._onNode is { } onNode)
+            {
+                InvokeDeferredOnNodeForPatternLike(expr, onNode);
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void FinalizeAsSubscriptTargetIfDestructuring(Expression expr, ref DestructuringErrors destructuringErrors, bool deferOnNode = false)
+    {
+        if (!Unsafe.IsNullRef(ref destructuringErrors))
+        {
+            CheckExpressionErrors(ref destructuringErrors, expr.Start);
+
+            if (_options._onNode is { } onNode && !deferOnNode)
+            {
+                InvokeDeferredOnNodeForPatternLike(expr, onNode);
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void CheckExpressionBeforeUnexpected(ref DestructuringErrors destructuringErrors)
     {
         if (!Unsafe.IsNullRef(ref destructuringErrors))
         {
@@ -383,7 +408,7 @@ public partial class Parser
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void FinalizeAsExpressionAndReportUnexpected(ref DestructuringErrors destructuringErrors, int awaitAt)
+    private void CheckExpressionBeforeUnexpected(ref DestructuringErrors destructuringErrors, int awaitAt)
     {
         if (awaitAt >= 0)
         {

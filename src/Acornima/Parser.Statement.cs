@@ -553,15 +553,13 @@ public partial class Parser
         }
 
         var isLet = false;
-        Marker initStartMarker;
+        Marker initStartMarker = StartNode();
         VariableDeclaration initDeclaration;
         VariableDeclarationKind declarationKind;
         StatementOrExpression? init;
         Statement? forStatement;
         if (_tokenizer._type == TokenType.Var || _tokenizer._type == TokenType.Const || (isLet = IsLet()))
         {
-            initStartMarker = StartNode();
-
             declarationKind =
                 isLet ? VariableDeclarationKind.Let
                 : _tokenizer._type.Keyword!.Value == Keyword.Var ? VariableDeclarationKind.Var
@@ -581,8 +579,6 @@ public partial class Parser
         }
         else if (IsUsingKeyword(isFor: true, out declarationKind))
         {
-            initStartMarker = StartNode();
-
             Next();
 
             if (declarationKind == VariableDeclarationKind.AwaitUsing)
@@ -614,11 +610,19 @@ public partial class Parser
             var oldForInitPosition = _forInitPosition;
             _forInitPosition = _tokenizer._start;
 
+            Expression initExpr;
             Debug.Assert(!_suppressOnNode);
 
-            var initExpr = awaitAt < 0
-                ? ParseExpression(ref ownDestructuringErrors, ExpressionContext.ForInit)
-                : ParseExprSubscripts(ref ownDestructuringErrors, ExpressionContext.AwaitForInit);
+            if (awaitAt < 0)
+            {
+                _suppressOnNode = true;
+                initExpr = ParseExpression(ref ownDestructuringErrors, ExpressionContext.ForInit);
+                _suppressOnNode = false;
+            }
+            else
+            {
+                initExpr = ParseExprSubscripts(ref ownDestructuringErrors, ExpressionContext.AwaitForInit);
+            }
 
             Swap(ref _forInitPosition, ref oldForInitPosition);
 
@@ -626,7 +630,7 @@ public partial class Parser
             if (_tokenizer._type == TokenType.In)
             {
                 // We deviate a bit from the original acornjs implementation here to match the error reporting behavior of V8.
-                FinalizeAsExpressionAndReportUnexpected(ref ownDestructuringErrors, awaitAt); // awaitAt >= 0 implies _ecmaVersion >= EcmaVersion.ES9
+                CheckExpressionBeforeUnexpected(ref ownDestructuringErrors, awaitAt); // awaitAt >= 0 implies _ecmaVersion >= EcmaVersion.ES9
 
                 initPattern = ToAssignable(initExpr, ref ownDestructuringErrors, isBinding: false,
                     isInPattern: ownDestructuringErrors.IsInPattern, lhsKind: LeftHandSideKind.ForInOf);
@@ -665,7 +669,15 @@ public partial class Parser
                     Unexpected();
                 }
 
-                FinalizeAsExpression(initExpr, ref ownDestructuringErrors);
+                if (initExpr is SequenceExpression sequenceExpression && initExpr.Start == initStartMarker.Index)
+                {
+                    FinalizeAsExpression(sequenceExpression.Expressions.AsSpan(), ref ownDestructuringErrors);
+                    InvokeDeferredOnNode(sequenceExpression);
+                }
+                else
+                {
+                    FinalizeAsExpression(initExpr, ref ownDestructuringErrors);
+                }
 
                 init = initExpr;
             }
@@ -1916,7 +1928,7 @@ public partial class Parser
                     Unexpected();
                 }
 
-                source = ParseExprAtom(ref NullRef<DestructuringErrors>()).As<StringLiteral>();
+                source = ParseExprAtom(StartNode(), ref NullRef<DestructuringErrors>()).As<StringLiteral>();
                 attributes = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES16
                     ? ParseImportAttributes()
                     : default;
@@ -2017,7 +2029,7 @@ public partial class Parser
             Unexpected();
         }
 
-        var source = ParseExprAtom(ref NullRef<DestructuringErrors>()).As<StringLiteral>();
+        var source = ParseExprAtom(StartNode(), ref NullRef<DestructuringErrors>()).As<StringLiteral>();
         var attributes = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES16
             ? ParseImportAttributes()
             : default;
@@ -2213,7 +2225,7 @@ public partial class Parser
         }
 
     ParseSource:
-        var source = ParseExprAtom(ref NullRef<DestructuringErrors>()).As<StringLiteral>();
+        var source = ParseExprAtom(StartNode(), ref NullRef<DestructuringErrors>()).As<StringLiteral>();
         var attributes = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES16
             ? ParseImportAttributes()
             : default;
@@ -2371,7 +2383,7 @@ public partial class Parser
 
         if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES13 && _tokenizer._type == TokenType.String)
         {
-            var stringLiteral = ParseExprAtom(ref NullRef<DestructuringErrors>()).As<StringLiteral>();
+            var stringLiteral = ParseExprAtom(StartNode(), ref NullRef<DestructuringErrors>()).As<StringLiteral>();
             if (stringLiteral.Value.AsSpan().ContainsLoneSurrogate())
             {
                 // Raise(stringLiteral.Start, "An export name cannot include a lone surrogate."); // original acornjs error reporting
@@ -2471,7 +2483,7 @@ public partial class Parser
         var declaration = (ClassDeclaration)ParseClass(startMarker, flags);
         _decorators = oldDecorators;
 
-        return FinishNode(startMarker, declaration);
+        return declaration;
     }
 
     private ArrayList<ImportAttribute> ParseImportAttributes()

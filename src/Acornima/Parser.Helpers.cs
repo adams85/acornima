@@ -69,17 +69,34 @@ public partial class Parser
     // - ObjectExpression -> ObjectPattern
     // - ObjectProperty -> AssignmentProperty
     // - SpreadElement -> RestElement
-    // Thus, for these expression types, OnNode needs to be deferred (by setting _suppressOnNode to false)
+    // Thus, for these expression types, OnNode needs to be deferred (by setting _suppressOnNode to true)
     // until the final type becomes known to avoid reporting temporary nodes. For destructuring patterns,
-    // ToAssignable takes care of invoking OnNode. For expressions, this method needs to be called.
-    // (Luckily, none of the nodes listed above start a scope, so deferring OnNode for those won't
-    // mess up scope reporting.)
+    // ToAssignable takes care of invoking OnNode. For expressions, the method below needs to be called.
+    // (None of the nodes listed above start a scope, so deferring OnNode for those won't mess up scope reporting.)
 
-    private void InvokeDeferredOnNode(Expression expr, OnNodeHandler onNode)
+    private void InvokeDeferredOnNodeForPatternLike(Expression expr, OnNodeHandler onNode)
     {
-        if (expr is ArrayExpression arrayExpression)
+        if (expr is AssignmentExpression)
         {
-            InvokeDeferredOnNode(arrayExpression.Elements.AsSpan(), onNode);
+            // AssignmentExpression.Right has already been reported by ParseMaybeAssign.
+        }
+        else if (expr is ArrayExpression arrayExpression)
+        {
+            foreach (var element in arrayExpression.Elements)
+            {
+                if (element is not null)
+                {
+                    if (element is SpreadElement spreadElement)
+                    {
+                        InvokeDeferredOnNodeForPatternLike(spreadElement.Argument, onNode);
+                        InvokeDeferredOnNode(spreadElement, onNode);
+                    }
+                    else
+                    {
+                        InvokeDeferredOnNodeForPatternLike(element, onNode);
+                    }
+                }
+            }
         }
         else if (expr is ObjectExpression objectExpression)
         {
@@ -87,14 +104,14 @@ public partial class Parser
             {
                 if (property is SpreadElement spreadElement)
                 {
-                    InvokeDeferredOnNode(spreadElement.Argument, onNode);
+                    InvokeDeferredOnNodeForPatternLike(spreadElement.Argument, onNode);
                 }
                 else
                 {
-                    InvokeDeferredOnNode(property.As<ObjectProperty>().Value.As<Expression>(), onNode);
+                    InvokeDeferredOnNodeForPatternLike(property.As<ObjectProperty>().Value.As<Expression>(), onNode);
                 }
 
-                onNode(property, new OnNodeContext(_tokenizer, default, _scopeStack));
+                InvokeDeferredOnNode(property, onNode);
             }
         }
         else
@@ -102,31 +119,20 @@ public partial class Parser
             return;
         }
 
-        onNode(expr, new OnNodeContext(_tokenizer, default, _scopeStack));
+        InvokeDeferredOnNode(expr, onNode);
     }
 
-    private void InvokeDeferredOnNode(ReadOnlySpan<Expression?> exprList, OnNodeHandler onNode)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void InvokeDeferredOnNode(Node node, OnNodeHandler onNode)
     {
-        foreach (var expr in exprList)
-        {
-            if (expr is not null)
-            {
-                if (expr is SpreadElement spreadElement)
-                {
-                    InvokeDeferredOnNode(spreadElement.Argument, onNode);
-                }
-                else if (expr is AssignmentExpression assignmentExpression)
-                {
-                    InvokeDeferredOnNode(assignmentExpression.Right, onNode);
-                }
-                else
-                {
-                    InvokeDeferredOnNode(expr, onNode);
-                    continue;
-                }
+        onNode(node, new OnNodeContext(_tokenizer, default, _scopeStack));
+    }
 
-                onNode(expr, new OnNodeContext(_tokenizer, default, _scopeStack));
-            }
+    private void InvokeDeferredOnNode(Node node)
+    {
+        if (_options._onNode is { } onNode)
+        {
+            InvokeDeferredOnNode(node, onNode);
         }
     }
 

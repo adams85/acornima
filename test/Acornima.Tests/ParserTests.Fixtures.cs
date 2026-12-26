@@ -192,6 +192,9 @@ public partial class ParserTests
             return;
         }
 
+        var reportedNodeList = new List<Node>();
+        OnNodeHandler onNode = (node, in _) => reportedNodeList.Add(node);
+
         invalid |=
             filename.Contains("error")
             || filename.Contains("invalid") && (!filename.Contains("invalid-yield-object-") && !filename.Contains("attribute-invalid-entity"));
@@ -203,26 +206,41 @@ public partial class ParserTests
             var actual = ParseAndFormat(sourceType, script, parserOptions, parserFactory, conversionOptions);
             CompareTreesAndAssert(actual, expected);
 
-            actual = ParseAndFormat(sourceType, script, parserOptions with { OnToken = delegate { } }, parserFactory, conversionOptions);
+            parserOptions = parserOptions with { OnToken = delegate { }, OnNode = onNode };
+
+            actual = ParseAndFormat(sourceType, script, parserOptions, parserFactory, conversionOptions, minimize: false, out var root);
             CompareTreesAndAssert(actual, expected);
+
+            Assert.True(IsValidReportingOrder(reportedNodeList, root));
         }
         else
         {
             parserOptions = parserOptionsFactory(false, metadata.IgnoresRegex, parserOptions.EcmaVersion, parserOptions.ExperimentalESFeatures);
 
             // TODO: check the accuracy of the message and of the location
-            Assert.Throws<SyntaxErrorException>(() => ParseAndFormat(sourceType, script, parserOptions, parserFactory, conversionOptions));
+            var ex = Assert.Throws<SyntaxErrorException>(() => ParseAndFormat(sourceType, script, parserOptions, parserFactory, conversionOptions));
+
+            parserOptions = parserOptions with { OnToken = delegate { }, OnNode = onNode };
+
+            var ex2 = Assert.Throws<SyntaxErrorException>(() => ParseAndFormat(sourceType, script, parserOptions, parserFactory, conversionOptions));
+
+            Assert.Equal(ex2.Message, ex.Message);
         }
     }
 
     private static string ParseAndFormat(SourceType sourceType, string source,
         ParserOptions parserOptions, Func<ParserOptions, IParser> parserFactory,
         AstToJsonOptions conversionOptions, bool minimize = false)
+        => ParseAndFormat(sourceType, source, parserOptions, parserFactory, conversionOptions, minimize, out _);
+
+    private static string ParseAndFormat(SourceType sourceType, string source,
+        ParserOptions parserOptions, Func<ParserOptions, IParser> parserFactory,
+        AstToJsonOptions conversionOptions, bool minimize, out Program root)
     {
         var parser = parserFactory(parserOptions);
-        var program = sourceType == SourceType.Script ? (Program)parser.ParseScript(source) : parser.ParseModule(source);
+        root = sourceType == SourceType.Script ? (Program)parser.ParseScript(source) : parser.ParseModule(source);
 
-        var json = program.ToJson(conversionOptions, indent: "  ");
+        var json = root.ToJson(conversionOptions, indent: "  ");
         if (minimize)
         {
             json = JsonConvert.DeserializeObject<JObject>(json, JsonDeserializationSettings)!.ToString(Formatting.None);
@@ -266,6 +284,57 @@ public partial class ParserTests
 
             Assert.Equal(expectedString, actualString);
         }
+    }
+
+    private static bool IsValidReportingOrder(List<Node> reportedNodeList, Node root)
+    {
+        var astNodeList = new List<Node>();
+        FlattenPostOrder(root, astNodeList);
+
+        static void FlattenPostOrder(Node node, List<Node> nodeList)
+        {
+            foreach (var childNode in node.ChildNodes)
+            {
+                FlattenPostOrder(childNode, nodeList);
+            }
+
+            nodeList.Add(node);
+        }
+
+        if (astNodeList.Count != reportedNodeList.Count)
+        {
+            return false;
+        }
+
+        if (astNodeList.SequenceEqual(reportedNodeList))
+        {
+            return true;
+        }
+
+        var reportedNodeIndexLookup = new Dictionary<Node, int>(capacity: reportedNodeList.Count);
+        for (int i = 0, n = reportedNodeList.Count; i < n; i++)
+        {
+            try { reportedNodeIndexLookup.Add(reportedNodeList[i], i); }
+            catch { return false; }
+        }
+
+        foreach (var astNode in astNodeList)
+        {
+            if (!reportedNodeIndexLookup.TryGetValue(astNode, out var reportedNodeIndex))
+            {
+                return false;
+            }
+
+            foreach (var astChildNode in astNode.ChildNodes)
+            {
+                if (!reportedNodeIndexLookup.TryGetValue(astChildNode, out var reportedChildNodeIndex) || reportedChildNodeIndex >= reportedNodeIndex)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     internal sealed class FixtureMetadata

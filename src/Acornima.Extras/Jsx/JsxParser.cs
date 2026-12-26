@@ -311,7 +311,8 @@ public sealed class JsxParser : IParser, IExtension
         }
         else if (tokenizer._type == TokenType.String)
         {
-            return _parser.ParseExprAtom(ref NullRef<DestructuringErrors>());
+            startMarker = _parser.StartNode();
+            return _parser.ParseExprAtom(startMarker, ref NullRef<DestructuringErrors>());
         }
         else
         {

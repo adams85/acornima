@@ -257,10 +257,7 @@ public partial class Parser
         var startMarker = StartNode();
         Next();
 
-        var oldSuppressOnNode = _suppressOnNode;
-        _suppressOnNode = false;
         var argument = ParseMaybeAssign(ref destructuringErrors, ExpressionContext.Default);
-        _suppressOnNode = oldSuppressOnNode;
 
         return FinishNode(startMarker, new SpreadElement(argument));
     }
