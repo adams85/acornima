@@ -196,9 +196,10 @@ public partial class Parser
             actualDestructuringErrors = ref destructuringErrors;
 
             oldParenAssign = actualDestructuringErrors.ParenthesizedAssign;
-            oldTrailingComma = actualDestructuringErrors.TrailingComma;
+            oldTrailingComma = actualDestructuringErrors._trailingComma;
 
-            actualDestructuringErrors.ParenthesizedAssign = actualDestructuringErrors.TrailingComma = -1;
+            actualDestructuringErrors.ParenthesizedAssign = -1;
+            actualDestructuringErrors.ResetTrailingComma();
         }
 
         var startMarker = StartNode();
@@ -260,7 +261,7 @@ public partial class Parser
 
                     destructuringErrors.ParenthesizedAssign = oldParenAssign;
 
-                    destructuringErrors.TrailingComma = oldTrailingComma;
+                    destructuringErrors._trailingComma = oldTrailingComma;
                 }
             }
 
@@ -286,7 +287,7 @@ public partial class Parser
 
             if (oldTrailingComma != -1)
             {
-                actualDestructuringErrors.TrailingComma = oldTrailingComma;
+                actualDestructuringErrors._trailingComma = oldTrailingComma;
             }
         }
 
@@ -661,12 +662,12 @@ public partial class Parser
 
                 if (destructuringErrors.ParenthesizedBind >= result.Start)
                 {
-                    destructuringErrors.ParenthesizedBind = -1;
+                    destructuringErrors.ResetParenthesizedBind();
                 }
 
-                if (destructuringErrors.GetTrailingComma() >= result.Start)
+                if (destructuringErrors.TrailingComma >= result.Start)
                 {
-                    destructuringErrors.TrailingComma = -1;
+                    destructuringErrors.ResetTrailingComma();
                 }
             }
 
@@ -1068,12 +1069,17 @@ public partial class Parser
                 return expr;
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.BracketLeft:
-                SkipInit(out canBeArrow); // used as a dummy storage in this case to avoid repeated branching
-                ref var isInPattern = ref (!IsNullRef(ref destructuringErrors) && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6
-                    ? ref destructuringErrors.IsInPattern
-                    : ref canBeArrow);
-                var oldIsInPattern = isInPattern;
-                isInPattern = true;
+                bool oldIsInPattern;
+                canBeArrow = !IsNullRef(ref destructuringErrors) && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6; // variable repurposed to avoid repeated checks
+                if (canBeArrow)
+                {
+                    oldIsInPattern = destructuringErrors.IsInPattern;
+                    destructuringErrors.IsInPattern = true;
+                }
+                else
+                {
+                    SkipInit(out oldIsInPattern);
+                }
 
                 Debug.Assert(!_suppressOnNode);
                 _suppressOnNode = !IsNullRef(ref destructuringErrors);
@@ -1084,18 +1090,26 @@ public partial class Parser
 
                 _suppressOnNode = false;
 
-                isInPattern = oldIsInPattern;
+                if (canBeArrow)
+                {
+                    destructuringErrors.IsInPattern = oldIsInPattern;
+                }
+
                 return expr;
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.BraceLeft:
                 // NOTE: Original acornjs implementation adjusts tokenizer context tracking here, but our implementation doesn't rely on that.
 
-                SkipInit(out canBeArrow); // used as a dummy storage in this case to avoid repeated branching
-                isInPattern = ref (!IsNullRef(ref destructuringErrors) && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6
-                    ? ref destructuringErrors.IsInPattern
-                    : ref canBeArrow);
-                oldIsInPattern = isInPattern;
-                isInPattern = true;
+                canBeArrow = !IsNullRef(ref destructuringErrors) && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6; // variable repurposed to avoid repeated checks
+                if (canBeArrow)
+                {
+                    oldIsInPattern = destructuringErrors.IsInPattern;
+                    destructuringErrors.IsInPattern = true;
+                }
+                else
+                {
+                    SkipInit(out oldIsInPattern);
+                }
 
                 Debug.Assert(!_suppressOnNode);
                 _suppressOnNode = !IsNullRef(ref destructuringErrors);
@@ -1105,7 +1119,11 @@ public partial class Parser
 
                 _suppressOnNode = false;
 
-                isInPattern = oldIsInPattern;
+                if (canBeArrow)
+                {
+                    destructuringErrors.IsInPattern = oldIsInPattern;
+                }
+
                 return expr;
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.BackQuote:
@@ -1383,7 +1401,7 @@ public partial class Parser
                     // make the parsing of non-async and async arrow functions consistent.
                     // (The comma after rest element case is checked by CheckPatternErrors below.)
                     exprList.Add(ParseSpread(ref ownDestructuringErrors));
-                    if (_tokenizer._type == TokenType.Comma && ownDestructuringErrors.GetTrailingComma() < 0)
+                    if (_tokenizer._type == TokenType.Comma && ownDestructuringErrors.TrailingComma < 0)
                     {
                         // As opposed to the original acornjs implementation, we report the position of the rest element.
                         ownDestructuringErrors.SetTrailingComma(exprList.LastItemRef().As<SpreadElement>().Argument.Start, isParam: true);
@@ -1664,7 +1682,7 @@ public partial class Parser
                 var argument = ParseMaybeAssign(ref destructuringErrors, ExpressionContext.Default);
 
                 // To disallow trailing comma via `ToAssignable()`.
-                if (_tokenizer._type == TokenType.Comma && !IsNullRef(ref destructuringErrors) && destructuringErrors.GetTrailingComma() < 0)
+                if (_tokenizer._type == TokenType.Comma && !IsNullRef(ref destructuringErrors) && destructuringErrors.TrailingComma < 0)
                 {
                     // As opposed to the original acornjs implementation, we report the position of the rest element.
                     destructuringErrors.SetTrailingComma(argument.Start, isParam: false);
@@ -1679,14 +1697,7 @@ public partial class Parser
         Marker startMarker;
         if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES6)
         {
-            if (isPattern || !IsNullRef(ref destructuringErrors))
-            {
                 startMarker = StartNode();
-            }
-            else
-            {
-                SkipInit(out startMarker);
-            }
             isGenerator = !isPattern && Eat(TokenType.Star);
         }
         else
@@ -2143,7 +2154,7 @@ public partial class Parser
             {
                 element = ParseSpread(ref destructuringErrors);
 
-                if (!IsNullRef(ref destructuringErrors) && _tokenizer._type == TokenType.Comma && destructuringErrors.GetTrailingComma() < 0)
+                if (!IsNullRef(ref destructuringErrors) && _tokenizer._type == TokenType.Comma && destructuringErrors.TrailingComma < 0)
                 {
                     // As opposed to the original acornjs implementation, we report the position of the rest element.
                     destructuringErrors.SetTrailingComma(element.As<SpreadElement>().Argument.Start, isParam: close == TokenType.ParenRight);

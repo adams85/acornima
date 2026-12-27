@@ -275,11 +275,11 @@ public partial class Parser
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/parseutil.js > `pp.checkPatternErrors = function`
 
-        var position = destructuringErrors.GetTrailingComma();
+        var position = destructuringErrors.TrailingComma;
         if (position >= 0)
         {
             // RaiseRecoverable(destructuringErrors.TrailingComma, "Comma is not permitted after the rest element"); // original acornjs error reporting
-            if (destructuringErrors.TrailingComma < 0)
+            if (destructuringErrors.IsParamTrailingComma)
             {
                 Raise(position, ParamAfterRest);
             }

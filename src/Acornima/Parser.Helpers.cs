@@ -475,20 +475,19 @@ public partial class Parser
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DestructuringErrors()
         {
-            ShorthandAssign = TrailingComma = ParenthesizedAssign = ParenthesizedBind = DoubleProto = -1;
+            ShorthandAssign = DoubleProto = ParenthesizedAssign = _parenthesizedBind = _trailingComma = -1;
         }
 
         public int ShorthandAssign;
-        public int TrailingComma; // we use the sign bit to indicate whether it's a position of a rest parameter or an element (see also CheckPatternErrors)
-        public int ParenthesizedAssign;
-        public int ParenthesizedBind;
         public int DoubleProto;
-        public bool IsInPattern;
+        public int ParenthesizedAssign;
+        private int _parenthesizedBind; // we use the sign bit to indicate whether a potential array or object destructuring is being parsed (see also ParseExprAtom)
+        internal int _trailingComma; // we use the sign bit to indicate whether it's a position of a rest parameter or an element (see also CheckPatternErrors)
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public readonly int GetTrailingComma()
+        public readonly int TrailingComma
         {
-            return TrailingComma == -1 ? -1 : TrailingComma & 0x7FFF_FFFF;
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => _trailingComma == -1 ? -1 : _trailingComma & ~(1 << 31);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -496,8 +495,54 @@ public partial class Parser
         {
             Debug.Assert(index >= 0);
             // NOTE: (int.MaxValue | (1 << 31)) == -1, which value is used to indicate no error. That is, we can't use it to represent an error position,
-            // so let's resort to int.MaxValue in this extreme case as it's better to report a wrong error than not reporting the error at all.
-            TrailingComma = !isParam || index == int.MaxValue ? index : index | (1 << 31);
+            // so let's resort to reporting the error position as off-by-one in this extreme case.
+            if (index == int.MaxValue)
+            {
+                index = int.MaxValue - 1;
+            }
+            _trailingComma = !isParam ? index : index | (1 << 31);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void ResetTrailingComma()
+        {
+            _trailingComma = -1;
+        }
+
+        public readonly bool IsParamTrailingComma
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get => _trailingComma < -1;
+        }
+
+        public int ParenthesizedBind
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            readonly get => (_parenthesizedBind | 1 << 31) == -1 ? -1 : _parenthesizedBind & ~(1 << 31);
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            set
+            {
+                Debug.Assert(value >= 0);
+                if (value == int.MaxValue)
+                {
+                    value = int.MaxValue - 1;
+                }
+                _parenthesizedBind = IsInPattern ? value : value | (1 << 31);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void ResetParenthesizedBind()
+        {
+            _parenthesizedBind = (_parenthesizedBind & 1 << 31) | ~(1 << 31);
+        }
+
+        public bool IsInPattern
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            readonly get => (_parenthesizedBind & 1 << 31) == 0;
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            set => _parenthesizedBind = value ? _parenthesizedBind & ~(1 << 31) : _parenthesizedBind | 1 << 31;
         }
     }
 
