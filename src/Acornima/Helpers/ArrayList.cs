@@ -109,11 +109,19 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ArrayList(T[] items)
+        : this(items, items.Length) { }
+
+    /// <remarks>
+    /// WARNING: Expects ownership of the array.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ArrayList(T[]? items, int count)
     {
-        Debug.Assert(items.GetType() == typeof(T[]), "Covariance for backing array is not supported.");
+        Debug.Assert(items is null || items.GetType() == typeof(T[]), "Covariance for backing array is not supported.");
+        Debug.Assert(0 <= count && count <= (items?.Length ?? 0));
 
         _items = items;
-        _count = items.Length;
+        _count = count;
 
 #if DEBUG
         _localVersion = 0;
@@ -313,6 +321,43 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
         if (oldCount != 0)
         {
             Array.Clear(_items!, 0, oldCount);
+            _count = 0;
+        }
+
+        OnChanged();
+    }
+
+    public void Clear(int maxCapacity)
+    {
+        if (Capacity > maxCapacity)
+        {
+            this = default;
+            return;
+        }
+
+        Clear();
+    }
+
+    /// <remarks>
+    /// Unlike <see cref="Clear(int)"/>, this cleans up the entire backing array, which may be necessary when using <see cref="PopRef"/>.
+    /// </remarks>
+    internal void ClearAll(int maxCapacity)
+    {
+        if (Capacity > maxCapacity)
+        {
+            this = default;
+            return;
+        }
+
+        AssertUnchanged();
+
+        if (_count != 0)
+        {
+#if NET6_0_OR_GREATER
+            Array.Clear(_items!);
+#else
+            Array.Clear(_items!, 0, _items!.Length);
+#endif
             _count = 0;
         }
 

@@ -83,9 +83,24 @@ internal struct StringPool
         if (_count != 0)
         {
             Array.Clear(_entries!, 0, _count);
+#if NET6_0_OR_GREATER
+            Array.Clear(_buckets!);
+#else
             Array.Clear(_buckets!, 0, _buckets!.Length);
+#endif
             _count = 0;
         }
+    }
+
+    public void Clear(int maxCapacity)
+    {
+        if (Capacity > maxCapacity)
+        {
+            this = default;
+            return;
+        }
+
+        Clear();
     }
 
     /// <summary>Adds the specified string to the <see cref="StringPool"/> object if it's not already contained.</summary>

@@ -10,11 +10,7 @@ public sealed class ParseErrorCollector : ParseErrorHandler
 
     protected internal override void Reset()
     {
-        _errors.Clear();
-        if (_errors.Capacity > 16)
-        {
-            _errors.Capacity = 16;
-        }
+        _errors.Clear(maxCapacity: 64);
     }
 
     protected override void RecordError(ParseError error)

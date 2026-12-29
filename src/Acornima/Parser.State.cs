@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -112,12 +113,12 @@ public partial class Parser
         // NOTE: Seeding the root scope with the super flags (as opposed to just short-circuiting the `AllowSuper`/`AllowDirectSuper` getters)
         // makes both options follow the this binding: as `EnterScope` propagates the current this scope through arrow function scopes
         // but not through ordinary function scopes, super is allowed exactly where the top level's this binding is in effect.
-        var superFlags =
-            _options._allowSuperCallOutsideConstructor ? ScopeFlags.Super | ScopeFlags.DirectSuper
-            : _options._allowSuperOutsideMethod ? ScopeFlags.Super
-            : ScopeFlags.None;
+        var rootScopeFlags =
+            _options._allowSuperCallOutsideConstructor ? ScopeFlags.Top | ScopeFlags.Super | ScopeFlags.DirectSuper
+            : _options._allowSuperOutsideMethod ? ScopeFlags.Top | ScopeFlags.Super
+            : ScopeFlags.Top;
 
-        EnterScope(ScopeFlags.Top | superFlags);
+        EnterScope(rootScopeFlags);
 
         _privateNameStack.Clear();
 
@@ -128,32 +129,19 @@ public partial class Parser
 
     private void ReleaseReferencesAndLargeBuffers()
     {
-        _decorators.Clear();
-        if (_decorators.Capacity > 64)
-        {
-            _decorators.Capacity = 64;
-        }
+        _decorators = default;
 
-        _labels.Clear();
-        if (_labels.Capacity > 64)
-        {
-            _labels.Capacity = 64;
-        }
+        _labels.ClearAll(maxCapacity: 64);
 
-        _exports = null;
-        _undefinedExports = null;
+#pragma warning disable CS0436 // Type conflicts with imported type
+        CollectionExtensions.Clear(ref _exports, maxCapacity: 89);
 
-        _scopeStack.Clear();
-        if (_scopeStack.Capacity > 64)
-        {
-            _scopeStack.Capacity = 64;
-        }
+        CollectionExtensions.Clear(ref _undefinedExports, maxCapacity: 89);
+#pragma warning restore CS0436 // Type conflicts with imported type
 
-        _privateNameStack.Clear();
-        if (_privateNameStack.Capacity > 64)
-        {
-            _privateNameStack.Capacity = 64;
-        }
+        _scopeStack.ClearAll(maxCapacity: 64);
+
+        _privateNameStack.ClearAll(maxCapacity: 64);
 
         _tokenizer.ReleaseReferencesAndLargeBuffers();
     }
@@ -367,6 +355,10 @@ public partial class Parser
 #endif
     private struct Label
     {
+        public LabelKind Kind;
+        public string? Name;
+        public int StatementStart;
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Reset(LabelKind kind, string? name = null, int statementStart = 0)
         {
@@ -374,22 +366,25 @@ public partial class Parser
             Name = name;
             StatementStart = statementStart;
         }
-
-        public LabelKind Kind;
-        public string? Name;
-        public int StatementStart;
     }
 
     private struct PrivateNameStatus
     {
+        public Dictionary<string, int>? Declared;
+        public ArrayList<PrivateIdentifier> Used;
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Reset()
         {
-            Declared?.Clear();
-            Used.Clear();
-        }
+            // Discard the dictionary when clearing its backing arrays starts to become costly,
+            // i.e., when their combined size exceeds 4-8 kB (on x64: 197 * (4 + 24) = ~5.4 kB).
+#pragma warning disable CS0436 // Type conflicts with imported type
+            CollectionExtensions.Clear(ref Declared, maxCapacity: 197);
+#pragma warning restore CS0436 // Type conflicts with imported type
 
-        public Dictionary<string, int>? Declared;
-        public ArrayList<PrivateIdentifier> Used;
+            // No need to clear the backing array, just reset count to zero.
+            Used.Yield(out var usedItems, out _);
+            Used = new ArrayList<PrivateIdentifier>(usedItems, count: 0);
+        }
     }
 }

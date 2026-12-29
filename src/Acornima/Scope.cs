@@ -38,6 +38,14 @@ public struct Scope
 #endif
     }
 
+    internal int _id;
+    internal ScopeFlags _flags;
+    internal int _currentVarScopeIndex;
+    internal int _currentThisScopeIndex;
+    internal VariableList _var;
+    internal VariableList _lexical;
+    internal VariableList _functions;
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Reset(int id, ScopeFlags flags, int currentVarScopeIndex, int currentThisScopeIndex)
     {
@@ -50,21 +58,14 @@ public struct Scope
         _functions.Reset();
     }
 
-    internal int _id;
     /// <remarks>
     /// It is guaranteed that <see cref="Id"/> values are assigned sequentially, starting with zero (assigned to the root scope).
     /// </remarks>
     public readonly int Id { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _id; }
 
-    internal ScopeFlags _flags;
-
-    internal int _currentVarScopeIndex;
     public readonly int CurrentVarScopeIndex { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _currentVarScopeIndex; }
 
-    internal int _currentThisScopeIndex;
     public readonly int CurrentThisScopeIndex { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _currentThisScopeIndex; }
-
-    internal VariableList _var;
 
     /// <summary>
     /// A list of var-declared variables in the current lexical scope. In the case of function scopes, also includes parameters (listed at the beginning of the span).
@@ -80,8 +81,6 @@ public struct Scope
     /// </summary>
     public readonly int VarParamCount { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _var.ParamCount; }
 
-    internal VariableList _lexical;
-
     /// <summary>
     /// A list of lexically-declared variables in the current lexical scope. In the case of catch clause scopes, also includes parameters (listed at the beginning of the span).
     /// </summary>
@@ -92,8 +91,6 @@ public struct Scope
     /// </summary>
     public readonly int LexicalParamCount { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _lexical.ParamCount; }
 
-    internal VariableList _functions;
-
     /// <summary>
     /// A list of lexically-declared <see cref="FunctionDeclaration"/>s in the current lexical scope.
     /// </summary>
@@ -103,7 +100,7 @@ public struct Scope
     /// </remarks>
     public readonly ReadOnlySpan<Identifier> Functions { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _functions.AsReadOnlySpan(); }
 
-    // This is a heavily slimmed down version of ArrayList<T> for collecting variable and parameter names.
+    // This is a heavily slimmed-down version of ArrayList<T> for collecting variable and parameter names.
     // Ideally, we'd just use an ArrayList<Identifier> for this purpose. However, we also need to store an extra 32-bit integer
     // that indicates the number of parameters in the case of function and catch clause scopes.
     // The layout of the Scope struct is so unfortunate that adding the two extra int fields to it would increase its size by 8 bytes
@@ -117,8 +114,15 @@ public struct Scope
     {
         private Identifier[]? _items;
         private int _count;
-
         public int ParamCount;
+
+        public void Reset()
+        {
+            // No need to clear the backing array, just reset count to zero.
+            _count = 0;
+
+            ParamCount = 0;
+        }
 
         public readonly string this[int index]
         {
@@ -154,17 +158,6 @@ public struct Scope
             Debug.Assert(_items is not null);
             _items![oldCount] = item;
             _count = oldCount + 1;
-        }
-
-        public void Reset()
-        {
-            var oldCount = _count;
-            if (oldCount != 0)
-            {
-                Array.Clear(_items!, 0, oldCount);
-                _count = 0;
-            }
-            ParamCount = 0;
         }
 
         public readonly bool Contains(string name)

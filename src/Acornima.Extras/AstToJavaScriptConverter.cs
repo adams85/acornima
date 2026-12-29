@@ -41,12 +41,6 @@ public partial class AstToJavaScriptConverter : AstVisitor
         _ignoreExtensions = options.IgnoreExtensions;
     }
 
-    public JavaScriptTextWriter Writer { [MethodImpl(MethodImplOptions.AggressiveInlining)] get; }
-
-    protected ref WriteContext WriteContext { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => ref _writeContext; }
-
-    protected Node? ParentNode { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _writeContext.ParentNode; }
-
     protected override void Reset()
     {
         base.Reset();
@@ -56,6 +50,12 @@ public partial class AstToJavaScriptConverter : AstVisitor
         _currentExpressionFlags = ExpressionFlags.None;
         _currentAuxiliaryNodeContext = null;
     }
+
+    public JavaScriptTextWriter Writer { [MethodImpl(MethodImplOptions.AggressiveInlining)] get; }
+
+    protected ref WriteContext WriteContext { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => ref _writeContext; }
+
+    protected Node? ParentNode { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _writeContext.ParentNode; }
 
     public void Convert(Node node)
     {

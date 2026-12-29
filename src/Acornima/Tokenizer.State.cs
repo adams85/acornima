@@ -134,32 +134,21 @@ public partial class Tokenizer
         (_sb ?? throw new InvalidOperationException()).Clear();
         if (_sb.Capacity > 1024)
         {
-            _sb.Capacity = 1024;
+            _sb.Capacity = 0;
         }
 
         // Clearing the string pool instead of dropping it makes its backing arrays reusable across parse operations,
         // which eliminates the repeated regrowing of the pool. The cap keeps the retained memory bounded (at most
         // ~192 KB on 64-bit with the current entry layout).
-        if (_stringPool.Capacity > 8192)
-        {
-            _stringPool = default;
-        }
-        else
-        {
-            _stringPool.Clear();
-        }
+        _stringPool.Clear(maxCapacity: 8192);
 
         _regExpParser?.ReleaseReferencesAndLargeBuffers();
     }
 
     private void ReleaseLargeBuffers()
     {
-        _contextStack.Clear();
+        _contextStack.Clear(maxCapacity: 64);
         _contextStack.Push(TokenContext.BracketsInStatement);
-        if (_contextStack.Capacity > 64)
-        {
-            _contextStack.Capacity = 64;
-        }
 
         ReleaseLargeBuffersForRegExpParser();
     }
@@ -170,7 +159,7 @@ public partial class Tokenizer
         _sourceFile = null!;
 
         // Avoid cleaning up twice at the end of parsing,
-        // as the tokenizer already cleans up on reaching EOF (see NextToken).
+        // as the tokenizer already cleans upon reaching EOF (see NextToken).
         if (_type != TokenType.EOF)
         {
             ReleaseLargeBuffers();

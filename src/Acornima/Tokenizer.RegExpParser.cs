@@ -1470,17 +1470,9 @@ public partial class Tokenizer
             _capturingGroups = default;
             _capturingGroupNames = null;
 
-            _groupStack.Clear();
-            if (_groupStack.Capacity > 64)
-            {
-                _groupStack.Capacity = 64;
-            }
+            _groupStack.Clear(maxCapacity: 64);
 
-            _unicodeSet.Clear();
-            if (_unicodeSet.Capacity > 64)
-            {
-                _unicodeSet.Capacity = 64;
-            }
+            _unicodeSet.Clear(maxCapacity: 64);
         }
 
         #endregion
@@ -1526,7 +1518,11 @@ public partial class Tokenizer
         // Alternates are tracked only if the RegExp has named capturing groups.
         // Otherwise, the corresponding fields are unused and must remain at their default value.
 
+        public RegExpGroupType Type;
+        public RegExpFlags OriginalFlags;
+
         // NOTE: We optimize for the case of no alternates.
+        public RegExpGroupAlternate? FirstAlternate;
         private ArrayList<RegExpGroupAlternate> _additionalAlternates;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1543,11 +1539,6 @@ public partial class Tokenizer
             FirstAlternate = new RegExpGroupAlternate(parent);
             _additionalAlternates.Clear();
         }
-
-        public RegExpGroupType Type;
-        public RegExpFlags OriginalFlags;
-
-        public RegExpGroupAlternate? FirstAlternate;
 
         public readonly RegExpGroupAlternate? LastAlternate
         {
