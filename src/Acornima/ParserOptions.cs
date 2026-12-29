@@ -41,6 +41,7 @@ public record class ParserOptions
         _allowNewTargetOutsideFunction = original._allowNewTargetOutsideFunction;
         _allowSuperOutsideMethod = original._allowSuperOutsideMethod;
         _allowSuperCallOutsideConstructor = original._allowSuperCallOutsideConstructor;
+        _allowTopLevelUsing = original._allowTopLevelUsing;
         _checkPrivateFields = original._checkPrivateFields;
         _onInsertedSemicolon = original._onInsertedSemicolon;
         _onTrailingComma = original._onTrailingComma;
