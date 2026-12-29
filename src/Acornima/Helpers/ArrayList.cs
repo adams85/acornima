@@ -238,7 +238,7 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
     }
 
     /// <remarks>
-    /// WARNING: Items should not be added or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.
+    /// WARNING: Items should not be added to or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal readonly ref T GetItemRef(int index)
@@ -264,13 +264,13 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
     }
 
     /// <remarks>
-    /// WARNING: Items should not be added or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.
+    /// WARNING: Items should not be added to or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal readonly ref T LastItemRef() => ref GetItemRef(_count - 1);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static int GrowCapacity(int capacity)
+    private static int GrowCapacity(int capacity)
     {
         // NOTE: Using a growth factor of 3/2 yields better benchmark results than 2.
         // It also results in less excess when the underlying array is returned directly wrapped in a NodeList, Span, etc.
@@ -431,7 +431,7 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
     }
 
     /// <remarks>
-    /// WARNING: Items should not be added or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.
+    /// WARNING: Items should not be added to or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.
     /// </remarks>
     internal ref T PushRef()
     {
@@ -462,7 +462,7 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
     }
 
     /// <remarks>
-    /// WARNING: Items should not be added or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.
+    /// WARNING: Items should not be added to or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal readonly ref T PeekRef() => ref GetItemRef(_count - 1);
@@ -476,7 +476,7 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
     }
 
     /// <remarks>
-    /// WARNING: Items should not be added or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.<br/>
+    /// WARNING: Items should not be added to or removed from the <see cref="ArrayList{T}"/> while the returned reference is in use.<br/>
     /// Also note that this operation doesn't actually remove the item from the underlying data structure, so objects referenced by
     /// the item will not be eligible for garbage collection.
     /// </remarks>
@@ -520,7 +520,7 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
     }
 
     /// <remarks>
-    /// WARNING: Items should not be added or removed from the <see cref="ArrayList{T}"/> while the returned <see cref="Span{T}"/> is in use.
+    /// WARNING: Items should not be added to or removed from the <see cref="ArrayList{T}"/> while the returned <see cref="Span{T}"/> is in use.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal readonly Span<T> AsSpan(int start = 0)
@@ -530,7 +530,7 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
     }
 
     /// <remarks>
-    /// WARNING: Items should not be added or removed from the <see cref="ArrayList{T}"/> while the returned <see cref="ReadOnlySpan{T}"/> is in use.
+    /// WARNING: Items should not be added to or removed from the <see cref="ArrayList{T}"/> while the returned <see cref="ReadOnlySpan{T}"/> is in use.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal readonly ReadOnlySpan<T> AsReadOnlySpan(int start = 0)

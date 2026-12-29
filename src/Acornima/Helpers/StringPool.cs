@@ -5,66 +5,46 @@ using System.Runtime.CompilerServices;
 
 namespace Acornima.Helpers;
 
+using static ExceptionHelper;
+
 /// <summary>
-/// A heavily slimmed down version of <see cref="HashSet{String}"/> which can be used to reduce memory allocations when dissecting a string.
+/// A heavily slimmed-down version of <see cref="HashSet{String}"/> which can be used to reduce memory allocations when dissecting a string.
 /// </summary>
 // Based on:
 // * https://github.com/dotnet/runtime/blob/v6.0.8/src/libraries/System.Private.CoreLib/src/System/Collections/Generic/HashSet.cs
 // * https://github.com/CommunityToolkit/WindowsCommunityToolkit/blob/v7.1.2/Microsoft.Toolkit.HighPerformance/Buffers/StringPool.cs
 internal struct StringPool
 {
-    private const int MinAllocatedCount = 4;
+    private const int MinAllocatedCount = 7;
 
     private int[]? _buckets;
     private Entry[]? _entries;
     private int _count;
 
-    public readonly int Capacity { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _entries?.Length ?? 0; }
-
     public readonly int Count { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _count; }
 
-    /// <summary>
-    /// Initializes buckets and slots arrays. Uses suggested capacity by finding next prime
-    /// greater than or equal to capacity.
-    /// </summary>
-    private int Initialize(int capacity)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GrowCapacity(int capacity)
     {
-        int size = capacity;
-        var buckets = new int[size];
-        var entries = new Entry[size];
+        // NOTE: Using a standard growth factor of 2 is a good fit for our use case.
+        // (Ideally, the capacity should be a prime number, since primes provides the most
+        // uniform distribution across buckets. However, that would be tedious to implement.
+        // Starting with 7 and using the following growth formula is good enough.)
 
-        // Assign member variables after both arrays are allocated to guard against corruption from OOM if second fails.
-        _buckets = buckets;
-        _entries = entries;
+        Debug.Assert(capacity >= MinAllocatedCount);
 
-        return size;
-    }
+        var newCapacity = ((long)capacity + 1 << 1) - 1;
 
-    private void Resize(int newSize)
-    {
-        Debug.Assert(_entries is not null, "_entries should be non-null");
-        Debug.Assert(newSize >= _entries!.Length);
+#if NET6_0_OR_GREATER
+        var maxCapacity = Array.MaxLength;
+#else
+        const int maxCapacity = 0x7FEFFFFF;
+#endif
 
-        var entries = new Entry[newSize];
-
-        int count = _count;
-        Array.Copy(_entries, entries, count);
-
-        // Assign member variables after both arrays allocated to guard against corruption from OOM if second fails
-        _buckets = new int[newSize];
-
-        for (int i = 0; i < count; i++)
-        {
-            ref Entry entry = ref entries[i];
-            if (entry.Next >= -1)
-            {
-                ref int bucket = ref GetBucketRef(entry.HashCode);
-                entry.Next = bucket - 1; // Value in _buckets is 1-based
-                bucket = i + 1;
-            }
-        }
-
-        _entries = entries;
+        return
+            newCapacity <= maxCapacity ? (int)newCapacity
+            : capacity < maxCapacity ? maxCapacity
+            : ThrowArgumentOutOfRangeException(nameof(capacity), capacity);
     }
 
     /// <summary>Gets a reference to the specified hashcode's bucket, containing an index into <see cref="_entries"/>.</summary>
@@ -80,9 +60,10 @@ internal struct StringPool
     /// </summary>
     public void Clear()
     {
-        if (_count != 0)
+        var oldCount = _count;
+        if (oldCount != 0)
         {
-            Array.Clear(_entries!, 0, _count);
+            Array.Clear(_entries!, 0, oldCount);
 #if NET6_0_OR_GREATER
             Array.Clear(_buckets!);
 #else
@@ -94,13 +75,14 @@ internal struct StringPool
 
     public void Clear(int maxCapacity)
     {
-        if (Capacity > maxCapacity)
+        if ((_entries?.Length ?? 0) > maxCapacity)
         {
             this = default;
-            return;
         }
-
-        Clear();
+        else
+        {
+            Clear();
+        }
     }
 
     /// <summary>Adds the specified string to the <see cref="StringPool"/> object if it's not already contained.</summary>
@@ -108,14 +90,22 @@ internal struct StringPool
     /// <returns>The stored string instance.</returns>
     public string GetOrCreate(ReadOnlySpan<char> value)
     {
+        Entry[]? entries;
+
         if (_buckets is null)
         {
-            Initialize(MinAllocatedCount);
-        }
-        Debug.Assert(_buckets is not null);
+            var buckets = new int[MinAllocatedCount];
+            entries = new Entry[MinAllocatedCount];
 
-        Entry[]? entries = _entries;
-        Debug.Assert(entries is not null, "expected entries to be non-null");
+            // Assign member variables after both arrays are allocated to guard against corruption from OOM if second fails.
+            _buckets = buckets;
+            _entries = entries;
+        }
+        else
+        {
+            entries = _entries;
+            Debug.Assert(entries is not null, "expected entries to be non-null");
+        }
 
         uint collisionCount = 0;
 
@@ -141,17 +131,37 @@ internal struct StringPool
         }
 
         int index;
+        int oldCount = _count;
+        if (oldCount == entries!.Length)
         {
-            int count = _count;
-            if (count == entries!.Length)
+            var newSize = GrowCapacity(oldCount);
+            Debug.Assert(newSize >= entries.Length);
+
+            var oldEntries = entries;
+            entries = new Entry[newSize];
+            Array.Copy(oldEntries, entries, oldCount);
+
+            // Assign member variables after both arrays allocated to guard against corruption from OOM if second fails
+            _buckets = new int[newSize];
+
+            for (i = 0; i < oldCount; i++)
             {
-                Resize(checked(_count + (_count >> 1)));
-                bucket = ref GetBucketRef(hashCode);
+                ref Entry entry = ref entries[i];
+                if (entry.Next >= -1)
+                {
+                    bucket = ref GetBucketRef(entry.HashCode);
+                    entry.Next = bucket - 1; // Value in _buckets is 1-based
+                    bucket = i + 1;
+                }
             }
-            index = count;
-            _count = count + 1;
-            entries = _entries;
+
+            _entries = entries;
+            bucket = ref GetBucketRef(hashCode);
         }
+
+        index = oldCount;
+        _count = oldCount + 1;
+        entries = _entries;
 
         {
             ref Entry entry = ref entries![index];
@@ -167,12 +177,7 @@ internal struct StringPool
     private struct Entry
     {
         public int HashCode;
-        /// <summary>
-        /// 0-based index of next entry in chain: -1 means end of chain
-        /// also encodes whether this entry _itself_ is part of the free list by changing sign and subtracting 3,
-        /// so -2 means end of free list, -3 means index 0 but on free list, -4 means index 1 but on free list, etc.
-        /// </summary>
-        public int Next;
+        public int Next; // 0-based index of next entry in chain; -1 means end of chain
         public string Value;
     }
 }

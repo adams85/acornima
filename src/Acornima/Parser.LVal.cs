@@ -614,13 +614,15 @@ public partial class Parser
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/scope.js > `pp.declareName = function`
 
-        var redeclared = false;
         var name = id.Name;
         switch (bindingType)
         {
             case BindingType.Lexical:
                 ref var scope = ref CurrentScope;
-                redeclared = scope._lexical.Contains(name) || scope._functions.Contains(name) || scope._var.Contains(name);
+                if (scope._lexical.Contains(name) || scope._functions.Contains(name) || scope._var.Contains(name))
+                {
+                    goto Redeclared;
+                }
                 scope._lexical.Add(id);
                 if (_inModule && (scope._flags & ScopeFlags.Top) != 0)
                 {
@@ -635,9 +637,12 @@ public partial class Parser
 
             case BindingType.Function:
                 scope = ref CurrentScope;
-                redeclared = (scope._flags & _functionsAsVarInScopeFlags) != 0
+                if ((scope._flags & _functionsAsVarInScopeFlags) != 0
                     ? scope._lexical.Contains(name)
-                    : scope._lexical.Contains(name) || scope._var.Contains(name);
+                    : scope._lexical.Contains(name) || scope._var.Contains(name))
+                {
+                    goto Redeclared;
+                }
                 scope._functions.Add(id);
                 break;
 
@@ -645,11 +650,10 @@ public partial class Parser
                 for (var i = _scopeStack.Count - 1; i >= 0; --i)
                 {
                     scope = ref _scopeStack.GetItemRef(i);
-                    if (scope._lexical.Contains(name) && !((scope._flags & ScopeFlags.SimpleCatch) != 0 && scope._lexical[0] == name)
+                    if (scope._lexical.Contains(name) && !((scope._flags & ScopeFlags.SimpleCatch) != 0 && scope._lexical.AsReadOnlySpan()[0].Identifer.Name == name)
                         || (scope._flags & _functionsAsVarInScopeFlags) == 0 && scope._functions.Contains(name))
                     {
-                        redeclared = true;
-                        break;
+                        goto Redeclared;
                     }
 
                     scope._var.Add(id);
@@ -665,11 +669,11 @@ public partial class Parser
                 break;
         }
 
-        if (redeclared)
-        {
-            // RaiseRecoverable(id.Start, $"Identifier '{name}' has already been declared"); // original acornjs error reporting
-            Raise(id.Start, VarRedeclaration, new object[] { name });
-        }
+        return;
+
+    Redeclared:
+        // RaiseRecoverable(id.Start, $"Identifier '{name}' has already been declared"); // original acornjs error reporting
+        Raise(id.Start, VarRedeclaration, new object[] { name });
     }
 
     private void CheckLocalExport(Identifier id)

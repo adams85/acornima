@@ -6,8 +6,6 @@ using Acornima.Helpers;
 
 namespace Acornima;
 
-using static ExceptionHelper;
-
 // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/scope.js > `class Scope`
 
 /// <summary>
@@ -42,9 +40,9 @@ public struct Scope
     internal ScopeFlags _flags;
     internal int _currentVarScopeIndex;
     internal int _currentThisScopeIndex;
-    internal VariableList _var;
-    internal VariableList _lexical;
-    internal VariableList _functions;
+    internal VariableSet _var;
+    internal VariableSet _lexical;
+    internal VariableSet _functions;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Reset(int id, ScopeFlags flags, int currentVarScopeIndex, int currentThisScopeIndex)
@@ -74,7 +72,7 @@ public struct Scope
     /// Variables declared in a nested statement block are hoisted, meaning that the variable identifier will be included in the <see cref="VarVariables"/> span of
     /// the parent scopes, up to the root var scope (i.e. the scope introduced by the closest <see cref="Program"/>, <see cref="IFunction"/> or <see cref="StaticBlock"/> node).
     /// </remarks>
-    public readonly ReadOnlySpan<Identifier> VarVariables { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _var.AsReadOnlySpan(); }
+    public readonly ReadOnlySpan<Variable> VarVariables { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _var.AsReadOnlySpan(); }
 
     /// <summary>
     /// The number of parameter names at the beginning of the <see cref="VarVariables"/> span.
@@ -84,7 +82,7 @@ public struct Scope
     /// <summary>
     /// A list of lexically-declared variables in the current lexical scope. In the case of catch clause scopes, also includes parameters (listed at the beginning of the span).
     /// </summary>
-    public readonly ReadOnlySpan<Identifier> LexicalVariables { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _lexical.AsReadOnlySpan(); }
+    public readonly ReadOnlySpan<Variable> LexicalVariables { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _lexical.AsReadOnlySpan(); }
 
     /// <summary>
     /// The number of parameter names at the beginning of the <see cref="LexicalVariables"/> span.
@@ -98,116 +96,5 @@ public struct Scope
     /// Functions declared in a nested statement block are not hoisted, meaning that the function identifiers will not be included in the <see cref="Functions"/> span of
     /// the parent scopes. (This is relevant only in non-strict contexts as strict mode prevents functions from being hoisted out of the scope in they are declared.)
     /// </remarks>
-    public readonly ReadOnlySpan<Identifier> Functions { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _functions.AsReadOnlySpan(); }
-
-    // This is a heavily slimmed-down version of ArrayList<T> for collecting variable and parameter names.
-    // Ideally, we'd just use an ArrayList<Identifier> for this purpose. However, we also need to store an extra 32-bit integer
-    // that indicates the number of parameters in the case of function and catch clause scopes.
-    // The layout of the Scope struct is so unfortunate that adding the two extra int fields to it would increase its size by 8 bytes
-    // while there'd be 3*4=12 bytes of wasted space as ArrayLists need only 12 bytes but are padded to 16 bytes on x64 architectures.
-    // Unfortunately, there seems to be no cleaner and safer way to utilize that wasted space than duplicating some code of ArrayList<T>.
-#if DEBUG
-    [DebuggerDisplay($"{nameof(Count)} = {{{nameof(Count)}}}")]
-    [DebuggerTypeProxy(typeof(DebugView))]
-#endif
-    internal struct VariableList
-    {
-        private Identifier[]? _items;
-        private int _count;
-        public int ParamCount;
-
-        public void Reset()
-        {
-            // No need to clear the backing array, just reset count to zero.
-            _count = 0;
-
-            ParamCount = 0;
-        }
-
-        public readonly string this[int index]
-        {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get
-            {
-                // Following trick can reduce the range check by one
-                if ((uint)index >= (uint)_count)
-                {
-                    return ThrowIndexOutOfRangeException<string>();
-                }
-
-                return _items![index].Name;
-            }
-        }
-
-        public readonly int Count
-        {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _count;
-        }
-
-        public void Add(Identifier item)
-        {
-            var capacity = _items?.Length ?? 0;
-            var oldCount = _count;
-
-            if (oldCount == capacity)
-            {
-                Array.Resize(ref _items, ArrayList<Identifier>.GrowCapacity(capacity));
-            }
-
-            Debug.Assert(_items is not null);
-            _items![oldCount] = item;
-            _count = oldCount + 1;
-        }
-
-        public readonly bool Contains(string name)
-        {
-            var count = _count;
-            for (var i = 0; i < count; i++)
-            {
-                if (_items![i].Name == name)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <remarks>
-        /// WARNING: Items should not be added or removed from the <see cref="VariableList"/> while the returned <see cref="ReadOnlySpan{T}"/> is in use.
-        /// </remarks>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal readonly ReadOnlySpan<Identifier> AsReadOnlySpan()
-        {
-            return new ReadOnlySpan<Identifier>(_items, 0, _count);
-        }
-
-#if DEBUG
-        public readonly Identifier[] ToArray()
-        {
-            if (_count == 0)
-            {
-                return Array.Empty<Identifier>();
-            }
-
-            var array = new Identifier[_count];
-            Array.Copy(_items!, 0, array, 0, _count);
-            return array;
-        }
-
-        [DebuggerNonUserCode]
-        private sealed class DebugView
-        {
-            private readonly VariableList _list;
-
-            public DebugView(VariableList list)
-            {
-                _list = list;
-            }
-
-            [DebuggerBrowsable(DebuggerBrowsableState.RootHidden)]
-            public Identifier[] Items => _list.ToArray();
-        }
-#endif
-    }
+    public readonly ReadOnlySpan<Variable> Functions { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _functions.AsReadOnlySpan(); }
 }
