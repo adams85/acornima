@@ -646,7 +646,7 @@ public partial class Parser
                 scope._functions.Add(id);
                 break;
 
-            default:
+            case BindingType.Var:
                 for (var i = _scopeStack.Count - 1; i >= 0; --i)
                 {
                     scope = ref _scopeStack.GetItemRef(i);
@@ -666,6 +666,10 @@ public partial class Parser
                         break;
                     }
                 }
+                break;
+
+            default:
+                Debug.Fail($"Unexpected {nameof(BindingType)} value: {bindingType}");
                 break;
         }
 

@@ -1928,7 +1928,7 @@ public partial class Parser
                     Unexpected();
                 }
 
-                source = ParseExprAtom(StartNode(), ref NullRef<DestructuringErrors>()).As<StringLiteral>();
+                source = ParseLiteral().As<StringLiteral>();
                 attributes = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES16
                     ? ParseImportAttributes()
                     : default;
@@ -2029,7 +2029,7 @@ public partial class Parser
             Unexpected();
         }
 
-        var source = ParseExprAtom(StartNode(), ref NullRef<DestructuringErrors>()).As<StringLiteral>();
+        var source = ParseLiteral().As<StringLiteral>();
         var attributes = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES16
             ? ParseImportAttributes()
             : default;
@@ -2225,7 +2225,7 @@ public partial class Parser
         }
 
     ParseSource:
-        var source = ParseExprAtom(StartNode(), ref NullRef<DestructuringErrors>()).As<StringLiteral>();
+        var source = ParseLiteral().As<StringLiteral>();
         var attributes = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES16
             ? ParseImportAttributes()
             : default;
@@ -2383,7 +2383,7 @@ public partial class Parser
 
         if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES13 && _tokenizer._type == TokenType.String)
         {
-            var stringLiteral = ParseExprAtom(StartNode(), ref NullRef<DestructuringErrors>()).As<StringLiteral>();
+            var stringLiteral = ParseLiteral().As<StringLiteral>();
             if (stringLiteral.Value.AsSpan().ContainsLoneSurrogate())
             {
                 // Raise(stringLiteral.Start, "An export name cannot include a lone surrogate."); // original acornjs error reporting
@@ -2479,8 +2479,11 @@ public partial class Parser
     {
         var oldDecorators = _decorators;
         _decorators = ParseDecorators();
+
         Expect(TokenType.Class);
+
         var declaration = (ClassDeclaration)ParseClass(startMarker, flags);
+
         _decorators = oldDecorators;
 
         return declaration;

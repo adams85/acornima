@@ -9,6 +9,7 @@ using Acornima.Helpers;
 
 namespace Acornima;
 
+using static ExceptionHelper;
 using static SyntaxErrorMessages;
 using static Unsafe;
 
@@ -240,12 +241,10 @@ public partial class Parser
                     lhsKind: LeftHandSideKind.Assignment);
             }
 
-            [MethodImpl(MethodImplOptions.NoInlining)]
             static void RestoreDestructuringErrors(int leftNodeStart, int oldParenAssign, int oldTrailingComma, bool ownsDestructuringErrors,
                 ref DestructuringErrors destructuringErrors)
             {
                 // This piece of code was extracted into a method to reduce branching in the calling method.
-                // It's marked as non-inlined to increase maximum possible stack depth.
 
                 if (!ownsDestructuringErrors)
                 {
@@ -462,6 +461,8 @@ public partial class Parser
             {
                 if (op == Operator.Delete)
                 {
+                    CheckDeleteErrors(argument);
+
                     [MethodImpl(MethodImplOptions.NoInlining)]
                     void CheckDeleteErrors(Expression argument)
                     {
@@ -476,8 +477,6 @@ public partial class Parser
                             Raise(identifier.Start, DeletePrivateField);
                         }
                     }
-
-                    CheckDeleteErrors(argument);
                 }
 
                 // Original acornjs implementation sets this flag in an else branch.
@@ -627,7 +626,7 @@ public partial class Parser
         Expression expr;
         if ((context & ExpressionContext.Decorator) == 0)
         {
-            expr = ParseExprAtom(startMarker, ref destructuringErrors, context);
+            expr = ParseExprAtom(ref destructuringErrors, context);
         }
         else
         {
@@ -636,7 +635,7 @@ public partial class Parser
                 Unexpected();
             }
 
-            expr = ParseExprAtom(startMarker, ref destructuringErrors, context & ~ExpressionContext.Decorator);
+            expr = ParseExprAtom(ref destructuringErrors, context & ~ExpressionContext.Decorator);
         }
 
         Expression result;
@@ -865,11 +864,13 @@ public partial class Parser
     // `new`, or an expression wrapped in punctuation like `()`, `[]`,
     // or `{}`.
     [MethodImpl((MethodImplOptions)512  /* AggressiveOptimization */)]
-    internal Expression ParseExprAtom(in Marker startMarker, ref DestructuringErrors destructuringErrors, ExpressionContext context = ExpressionContext.Default)
+    internal Expression ParseExprAtom(ref DestructuringErrors destructuringErrors, ExpressionContext context = ExpressionContext.Default)
     {
         // https://github.com/acornjs/acorn/blob/db38c47db7e6cce1a9aa1b82b25525289cf25a60/acorn/src/expression.js > `pp.parseExprAtom = function`
 
         // WARNING: ExpressionContext.ForNew should not be propagated in most cases.
+
+        Marker startMarker;
 
         Expression? expr;
         bool canBeArrow;
@@ -880,42 +881,20 @@ public partial class Parser
                 switch (_tokenizer._type.Keyword!.Value)
                 {
                     case Keyword.Super:
-                        if (!AllowSuper)
-                        {
-                            // Raise(_tokenizer._start, "'super' keyword outside a method"); // original acornjs error reporting
-                            Raise(_tokenizer._start, UnexpectedSuper);
-                        }
-
-                        Next();
-                        if (_tokenizer._type == TokenType.ParenLeft && !AllowDirectSuper)
-                        {
-                            // Raise(startMarker.Index, "super() call outside constructor of a subclass"); // original acornjs error reporting
-                            Raise(startMarker.Index, UnexpectedSuper);
-                        }
-
-                        // The `super` keyword can appear at below:
-                        // SuperProperty:
-                        //     super [ Expression ]
-                        //     super . IdentifierName
-                        // SuperCall:
-                        //     super ( Arguments )
-                        if (_tokenizer._type != TokenType.Dot && _tokenizer._type != TokenType.BracketLeft && _tokenizer._type != TokenType.ParenLeft)
-                        {
-                            // Unexpected(); // original acornjs error reporting
-                            Raise(startMarker.Index, UnexpectedSuper);
-                        }
-
-                        return FinishNode(startMarker, new Super());
+                        return ParseSuper();
 
                     case Keyword.This:
+                        startMarker = StartNode();
                         Next();
                         return FinishNode(startMarker, new ThisExpression());
 
                     case Keyword.Function:
+                        startMarker = StartNode();
                         Next();
                         return (FunctionExpression)ParseFunction(startMarker, FunctionOrClassFlags.None);
 
                     case Keyword.Class:
+                        startMarker = StartNode();
                         Next();
                         EnterRecursion();
                         return ExitRecursion((ClassExpression)ParseClass(startMarker, FunctionOrClassFlags.None));
@@ -930,6 +909,7 @@ public partial class Parser
                 goto default;
 
             case TokenKind.Identifier when _tokenizer._type == TokenType.Name:
+                startMarker = StartNode();
                 canBeArrow = _potentialArrowAt == _tokenizer._start;
                 var maybeContextual = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES8 && !_tokenizer._containsEscape && "async".Equals(_tokenizer._value.Value);
 
@@ -1018,39 +998,14 @@ public partial class Parser
 
             case TokenKind.NullLiteral:
             case TokenKind.BooleanLiteral:
-                var raw = _tokenizer._containsEscape
-                    ? Tokenizer.DeduplicateString(_tokenizer._input.SliceBetween(_tokenizer._start, _tokenizer._end), ref _tokenizer._stringPool)
-                    : _tokenizer._type.Label;
-                Literal literal = _tokenizer._type.Kind == TokenKind.NullLiteral
-                    ? new NullLiteral(raw)
-                    : new BooleanLiteral(_tokenizer._type.Value, raw);
-                Next();
-                return FinishNode(startMarker, literal);
-
             case TokenKind.StringLiteral:
             case TokenKind.NumericLiteral:
             case TokenKind.BigIntLiteral:
             case TokenKind.RegExpLiteral:
-                raw = Tokenizer.DeduplicateString(_tokenizer._input.SliceBetween(_tokenizer._start, _tokenizer._end), ref _tokenizer._stringPool, Tokenizer.NonIdentifierDeduplicationThreshold);
-                literal = _tokenizer._type.Kind switch
-                {
-                    TokenKind.StringLiteral => new StringLiteral((string)_tokenizer._value.Value!, raw),
-                    TokenKind.NumericLiteral => new NumericLiteral(_tokenizer._value.NumericValue, raw),
-                    TokenKind.BigIntLiteral => new BigIntLiteral(_tokenizer._value.BigIntValue, raw),
-                    _ => CreateRegExpLiteral(_tokenizer._value, raw)
-                };
-
-                [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                static RegExpLiteral CreateRegExpLiteral(in TokenValue value, string raw)
-                {
-                    var tuple = (Tuple<RegExpValue, RegExpParseResult>)value.Value!;
-                    return new RegExpLiteral(tuple.Item1, tuple.Item2, raw);
-                }
-
-                Next();
-                return FinishNode(startMarker, literal);
+                return ParseLiteral();
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.ParenLeft:
+                startMarker = StartNode();
                 canBeArrow = _potentialArrowAt == _tokenizer._start;
                 expr = ParseParenAndDistinguishExpression(canBeArrow, !IsNullRef(ref destructuringErrors), context & ~ExpressionContext.ForNew);
                 if (!IsNullRef(ref destructuringErrors))
@@ -1069,6 +1024,7 @@ public partial class Parser
                 return expr;
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.BracketLeft:
+                startMarker = StartNode();
                 bool oldIsInPattern;
                 canBeArrow = !IsNullRef(ref destructuringErrors) && _tokenizerOptions._ecmaVersion >= EcmaVersion.ES6; // variable repurposed to avoid repeated checks
                 if (canBeArrow)
@@ -1141,7 +1097,7 @@ public partial class Parser
 
             case TokenKind.Punctuator when _tokenizer._type == TokenType.At:
                 EnterRecursion();
-                return ExitRecursion(ParseDecoratedClassExpression(startMarker));
+                return ExitRecursion(ParseDecoratedClassExpression());
 
             default:
                 if (_extension is not null)
@@ -1151,6 +1107,99 @@ public partial class Parser
 
                 return Unexpected<Expression>();
         }
+    }
+
+    [MethodImpl((MethodImplOptions)512  /* AggressiveOptimization */)]
+    internal Literal ParseLiteral()
+    {
+        // NOTE: This method was extracted from `parseExprAtom` to increase maximum possible stack depth.
+
+        var startMarker = StartNode();
+
+        Literal literal;
+
+        switch (_tokenizer._type.Kind)
+        {
+            case TokenKind.NullLiteral:
+                var raw = !_tokenizer._containsEscape ? _tokenizer._type.Label : GetRawForEscapedIdentifier();
+                literal = new NullLiteral(raw);
+                break;
+
+            case TokenKind.BooleanLiteral:
+                raw = !_tokenizer._containsEscape ? _tokenizer._type.Label : GetRawForEscapedIdentifier();
+                literal = new BooleanLiteral(_tokenizer._type.Value, raw);
+                break;
+
+            case TokenKind.StringLiteral:
+                raw = GetRawForNonIdentifier();
+                literal = new StringLiteral((string)_tokenizer._value.Value!, raw);
+                break;
+
+            case TokenKind.NumericLiteral:
+                raw = GetRawForNonIdentifier();
+                literal = new NumericLiteral(_tokenizer._value.NumericValue, raw);
+                break;
+
+            case TokenKind.BigIntLiteral:
+                raw = GetRawForNonIdentifier();
+                literal = new BigIntLiteral(_tokenizer._value.BigIntValue, raw);
+                break;
+
+            case TokenKind.RegExpLiteral:
+                raw = GetRawForNonIdentifier();
+                var tuple = (Tuple<RegExpValue, RegExpParseResult>)_tokenizer._value.Value!;
+                literal = new RegExpLiteral(tuple.Item1, tuple.Item2, raw);
+                break;
+
+            default:
+                Debug.Fail($"Unexpected {nameof(TokenKind)} value: {_tokenizer._type.Kind}");
+                return ThrowInvalidOperationException<Literal>();
+        }
+
+        Next();
+        return FinishNode(startMarker, literal);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        string GetRawForEscapedIdentifier()
+            => Tokenizer.DeduplicateString(_tokenizer._input.SliceBetween(_tokenizer._start, _tokenizer._end), ref _tokenizer._stringPool);
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        string GetRawForNonIdentifier()
+            => Tokenizer.DeduplicateString(_tokenizer._input.SliceBetween(_tokenizer._start, _tokenizer._end), ref _tokenizer._stringPool, Tokenizer.NonIdentifierDeduplicationThreshold);
+    }
+
+    private Super ParseSuper()
+    {
+        // NOTE: This method was extracted from `parseExprAtom` to increase maximum possible stack depth.
+
+        var startMarker = StartNode();
+
+        if (!AllowSuper)
+        {
+            // Raise(_tokenizer._start, "'super' keyword outside a method"); // original acornjs error reporting
+            Raise(_tokenizer._start, UnexpectedSuper);
+        }
+
+        Next();
+        if (_tokenizer._type == TokenType.ParenLeft && !AllowDirectSuper)
+        {
+            // Raise(startMarker.Index, "super() call outside constructor of a subclass"); // original acornjs error reporting
+            Raise(startMarker.Index, UnexpectedSuper);
+        }
+
+        // The `super` keyword can appear at below:
+        // SuperProperty:
+        //     super [ Expression ]
+        //     super . IdentifierName
+        // SuperCall:
+        //     super ( Arguments )
+        if (_tokenizer._type != TokenType.Dot && _tokenizer._type != TokenType.BracketLeft && _tokenizer._type != TokenType.ParenLeft)
+        {
+            // Unexpected(); // original acornjs error reporting
+            Raise(startMarker.Index, UnexpectedSuper);
+        }
+
+        return FinishNode(startMarker, new Super());
     }
 
     private Expression ParseExprImport(ExpressionContext context)
@@ -1342,7 +1391,7 @@ public partial class Parser
         {
             Next();
 
-            var innerStartMarker = StartNode();
+            Marker innerStartMarker = StartNode(), innerEndMarker;
             var exprList = new ArrayList<Expression>();
 
             var ownDestructuringErrors = new DestructuringErrors();
@@ -1360,7 +1409,6 @@ public partial class Parser
             Debug.Assert(!_suppressOnNode);
             _suppressOnNode = true;
 
-            // NOTE: This loop is very similar to ParseExprList, reusing that here is something to consider.
             while (_tokenizer._type != TokenType.ParenRight)
             {
                 if (!first)
@@ -1372,10 +1420,12 @@ public partial class Parser
                     }
 
                     // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
-                    if (AfterTrailingComma(TokenType.ParenRight, allowTrailingComma, notNext: true))
+                    if (_tokenizer._type == TokenType.ParenRight)
                     {
+                        innerEndMarker = new Marker(_tokenizer._lastTokenEnd, _tokenizer._lastTokenEndLocation);
                         lastIsComma = true;
-                        break;
+                        AfterTrailingComma(TokenType.ParenRight, allowTrailingComma);
+                        goto FinishList;
                     }
                 }
                 else
@@ -1413,11 +1463,11 @@ public partial class Parser
                 }
             }
 
+            innerEndMarker = new Marker(_tokenizer._lastTokenEnd, _tokenizer._lastTokenEndLocation);
+            Next();
+
+        FinishList:
             _suppressOnNode = false;
-
-            var innerEndMarker = new Marker(_tokenizer._lastTokenEnd, _tokenizer._lastTokenEndLocation);
-
-            Expect(TokenType.ParenRight);
 
             if (canBeArrow && !CanInsertSemicolon() && Eat(TokenType.Arrow))
             {
@@ -1430,6 +1480,7 @@ public partial class Parser
             }
 
             // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
+
             if (exprList.Count == 0)
             {
                 Unexpected(_tokenizer._lastTokenStart, TokenType.ParenRight, TokenType.ParenRight.Value);
@@ -1518,7 +1569,7 @@ public partial class Parser
         }
 
         var calleeStartMarker = StartNode();
-        var callee = ParseSubscripts(calleeStartMarker, ParseExprAtom(calleeStartMarker, ref NullRef<DestructuringErrors>(), ExpressionContext.ForNew),
+        var callee = ParseSubscripts(calleeStartMarker, ParseExprAtom(ref NullRef<DestructuringErrors>(), ExpressionContext.ForNew),
             noCalls: true, destructuringErrors: ref NullRef<DestructuringErrors>(), ExpressionContext.Default);
 
         if (callee.Type == NodeType.Super)
@@ -1697,7 +1748,7 @@ public partial class Parser
         Marker startMarker;
         if (_tokenizerOptions._ecmaVersion >= EcmaVersion.ES6)
         {
-                startMarker = StartNode();
+            startMarker = StartNode();
             isGenerator = !isPattern && Eat(TokenType.Star);
         }
         else
@@ -1966,7 +2017,7 @@ public partial class Parser
         {
             computed = false;
             key = _tokenizer._type.Kind is TokenKind.StringLiteral or TokenKind.NumericLiteral or TokenKind.BigIntLiteral
-                ? ParseExprAtom(StartNode(), ref NullRef<DestructuringErrors>())
+                ? ParseLiteral()
                 : ParseIdentifier(liberal: _options._allowReserved != AllowReservedOption.Never);
         }
 
@@ -2374,15 +2425,18 @@ public partial class Parser
         return FinishNode(startMarker, new AwaitExpression(argument));
     }
 
-    private Expression ParseDecoratedClassExpression(in Marker startMarker)
+    private ClassExpression ParseDecoratedClassExpression()
     {
+        var startMarker = StartNode();
+
         var oldDecorators = _decorators;
         _decorators = ParseDecorators();
-        if (_tokenizer._type != TokenType.Class)
-        {
-            Unexpected();
-        }
-        var expression = ParseExprAtom(startMarker, ref NullRef<DestructuringErrors>());
+
+        Expect(TokenType.Class);
+
+        EnterRecursion();
+        var expression = ExitRecursion((ClassExpression)ParseClass(startMarker, FunctionOrClassFlags.None));
+
         _decorators = oldDecorators;
 
         return expression;
