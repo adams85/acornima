@@ -17,8 +17,7 @@ public partial class Parser
 {
     // Convert existing expression atom to assignable pattern
     // if possible.
-    [return: NotNullIfNotNull(nameof(node))]
-    private Node? ToAssignable(Node node, ref DestructuringErrors destructuringErrors, bool isBinding,
+    private Node ToAssignable(Node node, ref DestructuringErrors destructuringErrors, bool isBinding,
         bool isInPattern = false, LeftHandSideKind lhsKind = LeftHandSideKind.Unknown)
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/lval.js > `pp.toAssignable = function`

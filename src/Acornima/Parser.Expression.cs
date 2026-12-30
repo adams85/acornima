@@ -207,60 +207,54 @@ public partial class Parser
             var op = AssignmentExpression.OperatorFromString((string)_tokenizer._value.Value!);
             Debug.Assert(op != Operator.Unknown);
 
-            [MethodImpl(MethodImplOptions.NoInlining)]
-            Node ReinterpretAssignmentTarget(Node leftNode, Operator op, ref DestructuringErrors destructuringErrors, bool ownsDestructuringErrors)
+            Node leftNode;
+            if (_tokenizer._type == TokenType.Eq)
             {
-                // This piece of code was extracted into a non-inlined method to increase maximum possible stack depth.
+                leftNode = ToAssignable(left, ref actualDestructuringErrors, isBinding: false,
+                    isInPattern: actualDestructuringErrors.IsInPattern, lhsKind: LeftHandSideKind.Assignment);
 
-                if (_tokenizer._type == TokenType.Eq)
-                {
-                    leftNode = ToAssignable(leftNode, ref destructuringErrors, isBinding: false,
-                        isInPattern: destructuringErrors.IsInPattern, lhsKind: LeftHandSideKind.Assignment);
-                }
+                RestoreDestructuringErrors(left.Start, oldParenAssign, oldTrailingComma, ownsDestructuringErrors, ref actualDestructuringErrors);
+
+                CheckLValPattern(leftNode, isInPattern: actualDestructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.Assignment);
+            }
+            else
+            {
+                leftNode = left;
+
+                RestoreDestructuringErrors(left.Start, oldParenAssign, oldTrailingComma, ownsDestructuringErrors, ref actualDestructuringErrors);
+
+                // Logical assignments (&&=, ||=, ??=) require 'simple' assignment target,
+                // not 'web-compat' (Annex B.3.9 does not apply to logical assignments).
+                CheckLValSimple(leftNode,
+                    isInPattern: actualDestructuringErrors.IsInPattern,
+                    allowCall: op is not (Operator.LogicalAndAssignment or Operator.LogicalOrAssignment or Operator.NullishCoalescingAssignment),
+                    lhsKind: LeftHandSideKind.Assignment);
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            static void RestoreDestructuringErrors(int leftNodeStart, int oldParenAssign, int oldTrailingComma, bool ownsDestructuringErrors,
+                ref DestructuringErrors destructuringErrors)
+            {
+                // This piece of code was extracted into a method to reduce branching in the calling method.
+                // It's marked as non-inlined to increase maximum possible stack depth.
 
                 if (!ownsDestructuringErrors)
                 {
-                    destructuringErrors.ParenthesizedAssign = destructuringErrors.TrailingComma = -1;
-
-                    if (destructuringErrors.ShorthandAssign >= leftNode.Start)
+                    if (destructuringErrors.ShorthandAssign >= leftNodeStart)
                     {
                         destructuringErrors.ShorthandAssign = -1;
                     }
 
-                    if (destructuringErrors.DoubleProto >= leftNode.Start)
+                    if (destructuringErrors.DoubleProto >= leftNodeStart)
                     {
                         destructuringErrors.DoubleProto = -1;
                     }
 
-                    if (oldParenAssign >= 0)
-                    {
-                        destructuringErrors.ParenthesizedAssign = oldParenAssign;
-                    }
+                    destructuringErrors.ParenthesizedAssign = oldParenAssign;
 
-                    if (oldTrailingComma != -1)
-                    {
-                        destructuringErrors.TrailingComma = oldTrailingComma;
-                    }
+                    destructuringErrors.TrailingComma = oldTrailingComma;
                 }
-
-                if (_tokenizer._type == TokenType.Eq)
-                {
-                    CheckLValPattern(leftNode, isInPattern: destructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.Assignment);
-                }
-                else
-                {
-                    // Logical assignments (&&=, ||=, ??=) require 'simple' assignment target,
-                    // not 'web-compat' (Annex B.3.9 does not apply to logical assignments).
-                    CheckLValSimple(leftNode,
-                        isInPattern: destructuringErrors.IsInPattern,
-                        allowCall: op is not (Operator.LogicalAndAssignment or Operator.LogicalOrAssignment or Operator.NullishCoalescingAssignment),
-                        lhsKind: LeftHandSideKind.Assignment);
-                }
-
-                return leftNode;
             }
-
-            Node leftNode = ReinterpretAssignmentTarget(left, op, ref actualDestructuringErrors, ownsDestructuringErrors);
 
             Next();
 
