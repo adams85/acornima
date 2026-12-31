@@ -635,7 +635,8 @@ public partial class Parser
                 initPattern = ToAssignable(initExpr, ref ownDestructuringErrors, isBinding: false,
                     isInPattern: ownDestructuringErrors.IsInPattern, lhsKind: LeftHandSideKind.ForInOf);
 
-                CheckLValPattern(initPattern, isInPattern: ownDestructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.ForInOf);
+                CheckLValPattern(initPattern, BindingType.None, ref NullRef<VariableSet>(),
+                    isInPattern: ownDestructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.ForInOf);
 
                 return ParseForInOf(startMarker, isForIn: true, await: false, initPattern);
             }
@@ -656,7 +657,8 @@ public partial class Parser
                 initPattern = ToAssignable(initExpr, ref ownDestructuringErrors, isBinding: false,
                     isInPattern: ownDestructuringErrors.IsInPattern, lhsKind: LeftHandSideKind.ForInOf);
 
-                CheckLValPattern(initPattern, isInPattern: ownDestructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.ForInOf);
+                CheckLValPattern(initPattern, BindingType.None, ref NullRef<VariableSet>(),
+                    isInPattern: ownDestructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.ForInOf);
 
                 return ParseForInOf(startMarker, isForIn: false, await: awaitAt >= 0, initPattern);
             }
@@ -943,7 +945,7 @@ public partial class Parser
 
         EnterScope(scopeFlags);
 
-        CheckLValPattern(param, bindingType);
+        CheckLValPattern(param, bindingType, ref NullRef<VariableSet>());
         ref var lexicalList = ref CurrentScope._lexical;
         lexicalList.ParamCount = lexicalList.Count;
 
@@ -1273,7 +1275,7 @@ public partial class Parser
             ? ParseIdentifier()
             : ParseBindingAtom();
 
-        CheckLValPattern(id, kind == VariableDeclarationKind.Var ? BindingType.Var : BindingType.Lexical);
+        CheckLValPattern(id, kind == VariableDeclarationKind.Var ? BindingType.Var : BindingType.Lexical, ref NullRef<VariableSet>());
         return id;
     }
 
@@ -1312,9 +1314,11 @@ public partial class Parser
                 // If it is a regular function declaration in sloppy mode, then it is
                 // subject to Annex B semantics (`BindingType.Function`). Otherwise, the binding
                 // mode depends on properties of the current scope (see `TreatFunctionsAsVar`).
-                CheckLValSimple(id, _strict || generator || isAsync
-                    ? (TreatFunctionsAsVar ? BindingType.Var : BindingType.Lexical)
-                    : BindingType.Function);
+                CheckLValSimple(id,
+                    _strict || generator || isAsync
+                        ? (TreatFunctionsAsVar ? BindingType.Var : BindingType.Lexical)
+                        : BindingType.Function,
+                     ref NullRef<VariableSet>());
             }
         }
         else
@@ -1735,7 +1739,7 @@ public partial class Parser
             id = ParseIdentifier();
             if ((flags & FunctionOrClassFlags.Statement) != 0)
             {
-                CheckLValSimple(id, BindingType.Lexical);
+                CheckLValSimple(id, BindingType.Lexical, ref NullRef<VariableSet>());
             }
             else
             {
@@ -2287,7 +2291,7 @@ public partial class Parser
         if (EatContextual("as"))
         {
             local = ParseIdentifier();
-            CheckLValSimple(local, BindingType.Lexical);
+            CheckLValSimple(local, BindingType.Lexical, ref NullRef<VariableSet>());
         }
         else
         {
@@ -2300,7 +2304,7 @@ public partial class Parser
             {
                 local = null;
             }
-            CheckLValSimple(imported, BindingType.Lexical);
+            CheckLValSimple(imported, BindingType.Lexical, ref NullRef<VariableSet>());
             Debug.Assert(local is not null);
         }
 
@@ -2315,7 +2319,7 @@ public partial class Parser
 
         var startMarker = StartNode();
         var local = ParseIdentifier();
-        CheckLValSimple(local, BindingType.Lexical);
+        CheckLValSimple(local, BindingType.Lexical, ref NullRef<VariableSet>());
         return FinishNode(startMarker, new ImportDefaultSpecifier(local));
     }
 
@@ -2327,7 +2331,7 @@ public partial class Parser
         Next();
         ExpectContextual("as");
         var local = ParseIdentifier();
-        CheckLValSimple(local, BindingType.Lexical);
+        CheckLValSimple(local, BindingType.Lexical, ref NullRef<VariableSet>());
         return FinishNode(startMarker, new ImportNamespaceSpecifier(local));
     }
 
@@ -2500,7 +2504,7 @@ public partial class Parser
 
         var attributes = new ArrayList<ImportAttribute>();
         var first = true;
-        var parameterSet = new HashSet<string>();
+        HashSet<string>? parameterSet = null;
 
         while (!Eat(TokenType.BraceRight))
         {
@@ -2523,7 +2527,7 @@ public partial class Parser
                 ? identifier.Name
                 : importAttribute.Key.As<StringLiteral>().Value;
 
-            if (!parameterSet.Add(key))
+            if (!(parameterSet ??= new()).Add(key))
             {
                 Raise(importAttribute.Start, ImportAttributesDuplicateKey, new object[] { key });
             }

@@ -137,7 +137,7 @@ public partial class Tokenizer
 
         // Clearing the string pool instead of dropping it makes its backing arrays reusable across parse operations,
         // which eliminates the repeated regrowing of the pool. The cap keeps the retained memory bounded (at most
-        // ~192 KB on 64-bit with the current entry layout).
+        // ~192 kB on 64-bit with the current entry layout).
         _stringPool.Clear(maxCapacity: 8192);
 
         _regExpParser?.ReleaseReferencesAndLargeBuffers();
@@ -145,7 +145,7 @@ public partial class Tokenizer
 
     private void ReleaseLargeBuffers()
     {
-        _contextStack.Clear(maxCapacity: 64);
+        _contextStack.Clear(maxCapacity: 63);
         _contextStack.Push(TokenContext.BracketsInStatement);
 
         ReleaseLargeBuffersForRegExpParser();

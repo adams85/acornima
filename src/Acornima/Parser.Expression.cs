@@ -96,8 +96,7 @@ public partial class Parser
         }
         else
         {
-            propHash ??= new Dictionary<string, int>();
-            if (propHash.TryGetValue(name, out var other))
+            if ((propHash ??= new()).TryGetValue(name, out var other))
             {
                 const int initPropFlag = 1 << (int)PropertyKind.Init;
                 const int getterFlag = 1 << (int)PropertyKind.Get;
@@ -225,7 +224,8 @@ public partial class Parser
 
                 RestoreDestructuringErrors(left.Start, oldParenAssign, oldTrailingComma, ownsDestructuringErrors, ref actualDestructuringErrors);
 
-                CheckLValPattern(leftNode, isInPattern: actualDestructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.Assignment);
+                CheckLValPattern(leftNode, BindingType.None, ref NullRef<VariableSet>(),
+                    isInPattern: actualDestructuringErrors.IsInPattern, allowCall: true, lhsKind: LeftHandSideKind.Assignment);
             }
             else
             {
@@ -235,7 +235,7 @@ public partial class Parser
 
                 // Logical assignments (&&=, ||=, ??=) require 'simple' assignment target,
                 // not 'web-compat' (Annex B.3.9 does not apply to logical assignments).
-                CheckLValSimple(leftNode,
+                CheckLValSimple(leftNode, BindingType.None, ref NullRef<VariableSet>(),
                     isInPattern: actualDestructuringErrors.IsInPattern,
                     allowCall: op is not (Operator.LogicalAndAssignment or Operator.LogicalOrAssignment or Operator.NullishCoalescingAssignment),
                     lhsKind: LeftHandSideKind.Assignment);
@@ -452,7 +452,7 @@ public partial class Parser
 
             if (update)
             {
-                CheckLValSimple(argument,
+                CheckLValSimple(argument, BindingType.None, ref NullRef<VariableSet>(),
                     isInPattern: !IsNullRef(ref destructuringErrors) && destructuringErrors.IsInPattern,
                     allowCall: true,
                     lhsKind: LeftHandSideKind.PrefixUpdate);
@@ -516,7 +516,7 @@ public partial class Parser
             {
                 FinalizeAsExpressionIfDestructuring(expr, ref destructuringErrors);
 
-                CheckLValSimple(expr,
+                CheckLValSimple(expr, BindingType.None, ref NullRef<VariableSet>(),
                     isInPattern: !IsNullRef(ref destructuringErrors) && destructuringErrors.IsInPattern,
                     allowCall: true,
                     lhsKind: LeftHandSideKind.PostfixUpdate);
@@ -1666,6 +1666,7 @@ public partial class Parser
         var hasProto = false;
         var allowTrailingComma = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES5;
         Dictionary<string, int>? propHash = null;
+
         while (!Eat(TokenType.BraceRight))
         {
             if (!first)
@@ -1688,6 +1689,7 @@ public partial class Parser
             }
 
             var property = ParseProperty(isPattern, startMarker.Index, ref destructuringErrors);
+
             if (!isPattern)
             {
                 CheckPropertyClash(property, ref hasProto, ref propHash, startMarker.Index, ref destructuringErrors);
@@ -2110,7 +2112,7 @@ public partial class Parser
             // Ensure the function name isn't a forbidden identifier in strict mode, e.g. 'eval'
             if (strict && id is not null)
             {
-                CheckLValSimple(id, BindingType.Outside);
+                CheckLValSimple(id, BindingType.Outside, ref NullRef<VariableSet>());
             }
 
             // Start a new scope with regard to labels and the `inFunction`
@@ -2149,13 +2151,22 @@ public partial class Parser
 
         if (parameters.Count > 0)
         {
-            var nameHash = allowDuplicates ? null : new HashSet<string>();
+            ref var nameHash = ref (allowDuplicates ? ref NullRef<VariableSet>() : ref GetParamNames());
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            ref VariableSet GetParamNames()
+            {
+                ref var nameHash = ref _paramNames;
+                _paramNames.Reset();
+                return ref nameHash;
+            }
+
             var i = 0;
             do
             {
                 var param = parameters[i];
                 Debug.Assert(param is not null);
-                CheckLValInnerPattern(param!, BindingType.Var, checkClashes: nameHash);
+                CheckLValInnerPattern(param!, BindingType.Var, ref nameHash);
             }
             while (++i < parameters.Count);
         }

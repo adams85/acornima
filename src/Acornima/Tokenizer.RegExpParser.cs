@@ -1030,9 +1030,9 @@ public partial class Tokenizer
 
             _capturingGroupNames = null;
 
-            _groupStack.ClearAll(maxCapacity: 64);
+            _groupStack.ClearAll(maxCapacity: 28);
 
-            _rootNamedGroupIds.Clear(maxCapacity: 64);
+            _rootNamedGroupIds.Clear(maxCapacity: 63);
         }
 
         private bool TryAddNamedGroupId(int id)

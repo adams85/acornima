@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -477,7 +476,7 @@ public partial class Parser
     // duplicate argument names. checkClashes is ignored if the provided construct
     // is an assignment (i.e., bindingType is BIND_NONE).
 
-    private void CheckLValSimple(Node expr, BindingType bindingType = BindingType.None, HashSet<string>? checkClashes = null,
+    private void CheckLValSimple(Node expr, BindingType bindingType, ref VariableSet checkClashes,
         bool isInPattern = false, bool allowCall = false, LeftHandSideKind lhsKind = LeftHandSideKind.Unknown)
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/lval.js > `pp.checkLValSimple = function`
@@ -502,7 +501,7 @@ public partial class Parser
                         Raise(identifier.Start, LetInLexicalBinding);
                     }
 
-                    if (checkClashes is not null && !checkClashes.Add(identifier.Name))
+                    if (!IsNullRef(ref checkClashes) && !checkClashes.Add(identifier))
                     {
                         // RaiseRecoverable(identifier.Start, "Argument name clash"); // original acornjs error reporting
                         Raise(identifier.Start, ParamDupe);
@@ -554,7 +553,7 @@ public partial class Parser
         }
     }
 
-    private void CheckLValPattern(Node expr, BindingType bindingType = BindingType.None, HashSet<string>? checkClashes = null,
+    private void CheckLValPattern(Node expr, BindingType bindingType, ref VariableSet checkClashes,
         bool isInPattern = false, bool allowCall = false, LeftHandSideKind lhsKind = LeftHandSideKind.Unknown)
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/lval.js > `pp.checkLValPattern = function`
@@ -565,7 +564,7 @@ public partial class Parser
                 var properties = expr.As<ObjectPattern>().Properties;
                 for (var i = 0; i < properties.Count; i++)
                 {
-                    CheckLValInnerPattern(properties[i], bindingType, checkClashes);
+                    CheckLValInnerPattern(properties[i], bindingType, ref checkClashes);
                 }
                 break;
 
@@ -575,37 +574,37 @@ public partial class Parser
                 {
                     if (elements[i] is { } elem)
                     {
-                        CheckLValInnerPattern(elem, bindingType, checkClashes);
+                        CheckLValInnerPattern(elem, bindingType, ref checkClashes);
                     }
                 }
                 break;
 
             default:
-                CheckLValSimple(expr, bindingType, checkClashes, isInPattern, allowCall, lhsKind);
+                CheckLValSimple(expr, bindingType, ref checkClashes, isInPattern, allowCall, lhsKind);
                 break;
         }
     }
 
-    private void CheckLValInnerPattern(Node pattern, BindingType bindingType = BindingType.None, HashSet<string>? checkClashes = null)
+    private void CheckLValInnerPattern(Node pattern, BindingType bindingType, ref VariableSet checkClashes)
     {
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/lval.js > `pp.checkLValInnerPattern = function`
 
         switch (pattern.Type)
         {
             case NodeType.Property when pattern is AssignmentProperty assignmentProperty: // AssignmentProperty has Type == NodeType.Property
-                CheckLValInnerPattern(assignmentProperty.Value, bindingType, checkClashes);
+                CheckLValInnerPattern(assignmentProperty.Value, bindingType, ref checkClashes);
                 break;
 
             case NodeType.AssignmentPattern:
-                CheckLValPattern(pattern.As<AssignmentPattern>().Left, bindingType, checkClashes, isInPattern: true);
+                CheckLValPattern(pattern.As<AssignmentPattern>().Left, bindingType, ref checkClashes, isInPattern: true);
                 break;
 
             case NodeType.RestElement:
-                CheckLValPattern(pattern.As<RestElement>().Argument, bindingType, checkClashes, isInPattern: true);
+                CheckLValPattern(pattern.As<RestElement>().Argument, bindingType, ref checkClashes, isInPattern: true);
                 break;
 
             default:
-                CheckLValPattern(pattern, bindingType, checkClashes, isInPattern: true);
+                CheckLValPattern(pattern, bindingType, ref checkClashes, isInPattern: true);
                 break;
         }
     }

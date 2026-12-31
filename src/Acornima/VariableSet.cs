@@ -84,7 +84,34 @@ internal struct VariableSet
         return ref buckets[(uint)hashCode % (uint)buckets.Length];
     }
 
-    public void Add(Identifier identifier)
+    public void Clear()
+    {
+        var oldCount = _count;
+        if (oldCount != 0)
+        {
+            Array.Clear(_entries!, 0, oldCount);
+#if NET6_0_OR_GREATER
+            Array.Clear(_buckets!);
+#else
+            Array.Clear(_buckets!, 0, _buckets!.Length);
+#endif
+            _count = 0;
+        }
+    }
+
+    public void Clear(int maxCapacity)
+    {
+        if ((_entries?.Length ?? 0) > maxCapacity)
+        {
+            this = default;
+        }
+        else
+        {
+            Clear();
+        }
+    }
+
+    public bool Add(Identifier identifier)
     {
         Variable[]? entries;
 
@@ -115,7 +142,7 @@ internal struct VariableSet
             ref Variable entry = ref entries![i];
             if (entry._hashCode == hashCode && entry._identifier.Name.AsSpan().SequenceEqual(name))
             {
-                return;
+                return false;
             }
             i = entry._next;
 
@@ -167,6 +194,8 @@ internal struct VariableSet
             entry._identifier = identifier;
             bucket = index + 1;
         }
+
+        return true;
     }
 
     public readonly bool Contains(string name)

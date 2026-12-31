@@ -39,6 +39,9 @@ public partial class Parser
     // Thus-far undefined exports.
     private Dictionary<string, int>? _undefinedExports;
 
+    // Reusable hash set for checking duplicate parameter names.
+    private VariableSet _paramNames;
+
     // Scope tracking for duplicate variable names
     private int _scopeId;
     private ArrayList<Scope> _scopeStack;
@@ -97,6 +100,8 @@ public partial class Parser
             _undefinedExports = new Dictionary<string, int>();
         }
 
+        _paramNames.Clear();
+
         var allowReserved = _options._allowReserved;
         if (allowReserved == AllowReservedOption.Default)
         {
@@ -134,7 +139,7 @@ public partial class Parser
     {
         _decorators = default;
 
-        _labels.ClearAll(maxCapacity: 64);
+        _labels.ClearAll(maxCapacity: 28);
 
 #pragma warning disable CS0436 // Type conflicts with imported type
         CollectionExtensions.Clear(ref _exports, maxCapacity: 89);
@@ -142,9 +147,11 @@ public partial class Parser
         CollectionExtensions.Clear(ref _undefinedExports, maxCapacity: 89);
 #pragma warning restore CS0436 // Type conflicts with imported type
 
-        _scopeStack.ClearAll(maxCapacity: 64);
+        _paramNames.Clear(maxCapacity: 15);
 
-        _privateNameStack.ClearAll(maxCapacity: 64);
+        _scopeStack.ClearAll(maxCapacity: 28);
+
+        _privateNameStack.ClearAll(maxCapacity: 28);
 
         _tokenizer.ReleaseReferencesAndLargeBuffers();
     }
