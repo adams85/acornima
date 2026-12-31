@@ -116,7 +116,8 @@ internal static class StringExtensions
         int i;
         for (i = 0; i < s.Length && (c = s[i]).IsDecimalDigit(); i++)
         {
-            result = checked(result * 10 + c - '0');
+            try { result = checked(result * 10 + c - '0'); }
+            catch (OverflowException) { return false; }
         }
 
         if (i == 0)
