@@ -152,7 +152,7 @@ public struct Scope
 
             if (oldCount == capacity)
             {
-                Array.Resize(ref _items, Math.Max(checked((int)ArrayList<Identifier>.GrowCapacity(capacity)), ArrayList<Identifier>.MinAllocatedCount));
+                Array.Resize(ref _items, ArrayList<Identifier>.GrowCapacity(capacity));
             }
 
             Debug.Assert(_items is not null);

@@ -80,7 +80,7 @@ using static ExceptionHelper;
 #endif
 internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
 {
-    internal const int MinAllocatedCount = 4;
+    private const int MinAllocatedCount = 4;
 
     private T[]? _items;
     private int _count;
@@ -270,11 +270,28 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
     internal readonly ref T LastItemRef() => ref GetItemRef(_count - 1);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static long GrowCapacity(int capacity)
+    internal static int GrowCapacity(int capacity)
     {
         // NOTE: Using a growth factor of 3/2 yields better benchmark results than 2.
         // It also results in less excess when the underlying array is returned directly wrapped in a NodeList, Span, etc.
-        return capacity + (capacity >> 1);
+
+        if (capacity < MinAllocatedCount)
+        {
+            return MinAllocatedCount;
+        }
+
+        var newCapacity = capacity + ((long)capacity >> 1);
+
+#if NET6_0_OR_GREATER
+        var maxCapacity = Array.MaxLength;
+#else
+        const int maxCapacity = 0x7FEFFFFF;
+#endif
+
+        return
+            newCapacity <= maxCapacity ? (int)newCapacity
+            : capacity < maxCapacity ? maxCapacity
+            : ThrowArgumentOutOfRangeException(nameof(capacity), capacity);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -392,7 +409,7 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
 
         if (oldCount == capacity)
         {
-            Array.Resize(ref _items, Math.Max(checked((int)GrowCapacity(capacity)), MinAllocatedCount));
+            Array.Resize(ref _items, GrowCapacity(capacity));
         }
 
         Debug.Assert(_items is not null);
@@ -474,7 +491,7 @@ internal partial struct ArrayList<T> : IList<T>, IReadOnlyList<T>
 
         if (oldCount == capacity)
         {
-            Array.Resize(ref _items, Math.Max(checked((int)GrowCapacity(capacity)), MinAllocatedCount));
+            Array.Resize(ref _items, GrowCapacity(capacity));
         }
 
         Debug.Assert(_items is not null);
