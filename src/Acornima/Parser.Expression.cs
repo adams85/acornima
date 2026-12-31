@@ -1534,7 +1534,6 @@ public partial class Parser
             var property = ParseProperty(isPattern, startMarker.Index, ref destructuringErrors);
             if (!isPattern)
             {
-                propHash ??= new Dictionary<string, int>();
                 CheckPropertyClash(property, ref hasProto, ref propHash, startMarker.Index, ref destructuringErrors);
             }
 
