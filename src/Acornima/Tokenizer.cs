@@ -883,8 +883,10 @@ public sealed partial class Tokenizer : ITokenizer
 
         value = 0;
         overflow = false;
+        var accumulatorLimit = AccumulatorLimitLookup[RadixToLookupIndex(radix)];
         var hasReadSeparator = false;
         var numDigits = 0;
+
         for (int i = 0, e = len; i < e; i++, _position++)
         {
             var ch = CharCodeAtPosition();
@@ -926,10 +928,17 @@ public sealed partial class Tokenizer : ITokenizer
             }
 
             hasReadSeparator = false;
-            if (!overflow)
+
+            ulong nextValue;
+            if (value <= accumulatorLimit
+                && value <= (nextValue = value * radix + digitValue))
             {
-                try { value = checked(value * radix + digitValue); }
-                catch (OverflowException) { overflow = true; }
+                value = nextValue;
+            }
+            else
+            {
+                value = ulong.MaxValue;
+                overflow = true;
             }
 
             numDigits++;

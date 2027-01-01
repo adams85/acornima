@@ -205,6 +205,30 @@ public partial class Tokenizer
         return (tmp & ~0x3FU) | value;
     }
 
+    private static ReadOnlySpan<ulong> AccumulatorLimitLookup
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => new ulong[4]
+        {
+            ulong.MaxValue / 2,
+            ulong.MaxValue / 8,
+            ulong.MaxValue / 10,
+            ulong.MaxValue / 16,
+        };
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int RadixToLookupIndex(byte radix)
+    {
+        // Performs the following mapping:
+        // * 2 -> 0
+        // * 8 -> 1
+        // * 10 -> 2
+        // * 16 -> 3
+
+        return (int)((0x30900u >> radix) & 3);
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static double UInt64ToDouble(ulong value)
     {
@@ -226,6 +250,8 @@ public partial class Tokenizer
 
     private static int ParseIntToBigInteger(ReadOnlySpan<char> slice, byte separator, bool startsWithZero, out BigInteger value)
     {
+        Debug.Assert(!slice.IsEmpty);
+
         // The maximum number of decimal digits that is guaranteed to fit in a ulong.
         const int maxAccumulatedDigitCount = 19; // Floor(Log10(Pow(2, sizeof(ulong) * 8)))
 
@@ -286,29 +312,32 @@ public partial class Tokenizer
 
     private static int ParseRadixIntToBigInteger(ReadOnlySpan<char> slice, byte radix, byte separator, out BigInteger value)
     {
-        Debug.Assert(radix is 2 or 8 or 16, $"Unexpected radix: {radix}");
+        Debug.Assert(!slice.IsEmpty);
 
         int bitsPerDigit, bitsPerChunk;
 
         // The maximum number of digits that is guaranteed to fit in a ulong.
         int maxAccumulatedDigitCount;
 
-        switch (radix)
+        switch (RadixToLookupIndex(radix)) // enables the compiler to generate a jump table
         {
-            case 2:
+            case 0:
                 bitsPerDigit = 1;
                 bitsPerChunk = maxAccumulatedDigitCount = 64; // sizeof(ulong) * 8
                 break;
-            case 8:
+            case 1:
                 bitsPerDigit = 3;
                 bitsPerChunk = 63;
                 maxAccumulatedDigitCount = 21; // sizeof(ulong) * 8 / 3
                 break;
-            default:
+            case 3:
                 bitsPerDigit = 4;
                 bitsPerChunk = 64;
                 maxAccumulatedDigitCount = 16; // sizeof(ulong) * 8 / 4
                 break;
+            default:
+                Debug.Fail($"Unexpected radix: {radix}");
+                goto case 3;
         }
 
         value = BigInteger.Zero;
@@ -370,7 +399,6 @@ public partial class Tokenizer
     private static int ParseRadixIntToDouble(ReadOnlySpan<char> slice, byte radix, byte separator, out double value)
     {
         Debug.Assert(!slice.IsEmpty);
-        Debug.Assert(radix is 2 or 8 or 16, $"Unexpected radix: {radix}");
 
         // Every radix handled here is a power of two, so the digits map directly onto the bits of the value:
         // the leading digits form the significand, and whether any non-zero digit was dropped beyond them is
@@ -382,20 +410,23 @@ public partial class Tokenizer
         // The largest accumulator that another digit still fits into.
         ulong significandLimit;
 
-        switch (radix)
+        switch (RadixToLookupIndex(radix)) // enables the compiler to generate a jump table
         {
-            case 2:
+            case 0:
                 bitsPerDigit = 1;
                 significandLimit = ulong.MaxValue >> 1;
                 break;
-            case 8:
+            case 1:
                 bitsPerDigit = 3;
                 significandLimit = ulong.MaxValue >> 3;
                 break;
-            default:
+            case 3:
                 bitsPerDigit = 4;
                 significandLimit = ulong.MaxValue >> 4;
                 break;
+            default:
+                Debug.Fail($"Unexpected radix: {radix}");
+                goto case 3;
         }
 
         var significand = 0UL;
@@ -525,11 +556,11 @@ public partial class Tokenizer
         // Even on .NET 9+, it doesn't handle some edge cases correctly (e.g., a tiny significand paired with a huge exponent
         // where the overall magnitude is still normal). See also: https://github.com/adams85/acornima/issues/53
 
-        // The maximum number of decimal digits that is guaranteed to fit in a ulong.
-        const int maxAccumulatedDigitCount = 19; // Floor(Log10(Pow(2, sizeof(ulong) * 8)))
-
         Debug.Assert(!slice.IsEmpty);
         Debug.Assert(startsWithZero == (slice[0] == '0'));
+
+        // The maximum number of decimal digits that is guaranteed to fit in a ulong.
+        const int maxAccumulatedDigitCount = 19; // Floor(Log10(Pow(2, sizeof(ulong) * 8)))
 
         var significand = 0UL;
         var digitCount = 0;
@@ -658,6 +689,7 @@ public partial class Tokenizer
 
             ulong exponentValue = 0;
             var overflow = false;
+            const ulong accumulatorLimit = ulong.MaxValue / 10;
             var startIndex = i;
 
             for (; i < slice.Length; i++)
@@ -684,8 +716,17 @@ public partial class Tokenizer
 
                 if (!overflow)
                 {
-                    try { exponentValue = checked(exponentValue * 10 + digitValue); }
-                    catch (OverflowException) { overflow = true; }
+                    ulong nextValue;
+                    if (exponentValue <= accumulatorLimit
+                        && exponentValue <= (nextValue = exponentValue * 10 + digitValue))
+                    {
+                        exponentValue = nextValue;
+                    }
+                    else
+                    {
+                        exponentValue = ulong.MaxValue;
+                        overflow = true;
+                    }
                 }
             }
 
@@ -696,14 +737,9 @@ public partial class Tokenizer
 
             slice = slice.Slice(0, significandEnd);
 
-            if (isNegativeExponent)
-            {
-                literalExponent = exponentValue <= unchecked((ulong)long.MinValue) ? -(long)exponentValue : long.MinValue;
-            }
-            else
-            {
-                literalExponent = exponentValue <= long.MaxValue ? (long)exponentValue : long.MaxValue;
-            }
+            literalExponent = isNegativeExponent
+                ? exponentValue <= unchecked((ulong)long.MinValue) ? -(long)exponentValue : long.MinValue
+                : exponentValue <= long.MaxValue ? (long)exponentValue : long.MaxValue;
         }
         else
         {
@@ -722,8 +758,10 @@ public partial class Tokenizer
             return i;
         }
 
-        try { exponent = checked(exponent + literalExponent.Value); }
-        catch (OverflowException) { exponent = literalExponent < 0 ? long.MinValue : long.MaxValue; }
+        var literalExp = literalExponent.Value;
+        exponent = literalExp >= 0
+            ? exponent > long.MaxValue - literalExp ? long.MaxValue : exponent + literalExp
+            : exponent < long.MinValue - literalExp ? long.MinValue : exponent + literalExp;
 
         var magnitude =
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_0_OR_GREATER
