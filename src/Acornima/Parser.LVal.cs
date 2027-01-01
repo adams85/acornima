@@ -321,24 +321,10 @@ public partial class Parser
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/lval.js > `pp.parseBindingList = function`
 
         var elements = new ArrayList<Node?>();
-        var first = true;
-        while (!Eat(close))
+
+        if (_tokenizer._type != close)
         {
-            if (!first)
-            {
-                Expect(TokenType.Comma);
-
-                // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
-                if (AfterTrailingComma(close, allowTrailingComma))
-                {
-                    break;
-                }
-            }
-            else
-            {
-                first = false;
-            }
-
+        ParseElement:
             if (allowEmptyElement && _tokenizer._type == TokenType.Comma)
             {
                 elements.Add(null);
@@ -347,6 +333,7 @@ public partial class Parser
             {
                 var rest = ParseRestBinding();
                 elements.Add(rest);
+
                 if (_tokenizer._type == TokenType.Comma)
                 {
                     // Raise(_tokenizer._start, "Comma is not permitted after the rest element"); // original acornjs error reporting
@@ -363,7 +350,7 @@ public partial class Parser
                 }
 
                 Expect(close);
-                break;
+                goto FinishList;
             }
             else
             {
@@ -373,8 +360,24 @@ public partial class Parser
                 var startMarker = StartNode();
                 elements.Add(ParseMaybeDefault(startMarker));
             }
+
+            if (_tokenizer._type != close)
+            {
+                Expect(TokenType.Comma);
+
+                // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
+                if (!AfterTrailingComma(close, allowTrailingComma))
+                {
+                    goto ParseElement;
+                }
+
+                goto FinishList;
+            }
         }
 
+        Next();
+
+    FinishList:
         return NodeList.From(ref elements);
     }
 

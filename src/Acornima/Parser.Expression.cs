@@ -1402,37 +1402,15 @@ public partial class Parser
 
             var spreadStart = -1;
 
-            var first = true;
             var allowTrailingComma = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES8;
             var lastIsComma = false;
 
             Debug.Assert(!_suppressOnNode);
             _suppressOnNode = true;
 
-            while (_tokenizer._type != TokenType.ParenRight)
+            if (_tokenizer._type != TokenType.ParenRight)
             {
-                if (!first)
-                {
-                    // Expect(TokenType.Comma); // original acornjs error reporting
-                    if (!Eat(TokenType.Comma))
-                    {
-                        CheckExpressionBeforeUnexpected(ref ownDestructuringErrors);
-                    }
-
-                    // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
-                    if (_tokenizer._type == TokenType.ParenRight)
-                    {
-                        innerEndMarker = new Marker(_tokenizer._lastTokenEnd, _tokenizer._lastTokenEndLocation);
-                        lastIsComma = true;
-                        AfterTrailingComma(TokenType.ParenRight, allowTrailingComma);
-                        goto FinishList;
-                    }
-                }
-                else
-                {
-                    first = false;
-                }
-
+            ParseElement:
                 if (_tokenizer._type == TokenType.Ellipsis)
                 {
                     if (spreadStart < 0)
@@ -1460,6 +1438,26 @@ public partial class Parser
                 else
                 {
                     exprList.Add(ParseMaybeAssign(ref ownDestructuringErrors, ExpressionContext.Default));
+                }
+
+                if (_tokenizer._type != TokenType.ParenRight)
+                {
+                    // Expect(TokenType.Comma); // original acornjs error reporting
+                    if (!Eat(TokenType.Comma))
+                    {
+                        CheckExpressionBeforeUnexpected(ref ownDestructuringErrors);
+                    }
+
+                    // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
+                    if (_tokenizer._type != TokenType.ParenRight)
+                    {
+                        goto ParseElement;
+                    }
+
+                    innerEndMarker = new Marker(_tokenizer._lastTokenEnd, _tokenizer._lastTokenEndLocation);
+                    lastIsComma = true;
+                    AfterTrailingComma(TokenType.ParenRight, allowTrailingComma);
+                    goto FinishList;
                 }
             }
 
@@ -1662,32 +1660,13 @@ public partial class Parser
 
         Next();
 
-        var first = true;
         var hasProto = false;
         var allowTrailingComma = _tokenizerOptions._ecmaVersion >= EcmaVersion.ES5;
         Dictionary<string, int>? propHash = null;
 
-        while (!Eat(TokenType.BraceRight))
+        if (_tokenizer._type != TokenType.BraceRight)
         {
-            if (!first)
-            {
-                //Expect(TokenType.Comma); // original acornjs error reporting
-                if (!Eat(TokenType.Comma))
-                {
-                    CheckExpressionBeforeUnexpected(ref destructuringErrors);
-                }
-
-                // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
-                if (AfterTrailingComma(TokenType.BraceRight, allowTrailingComma))
-                {
-                    break;
-                }
-            }
-            else
-            {
-                first = false;
-            }
-
+        ParseProperty:
             var property = ParseProperty(isPattern, startMarker.Index, ref destructuringErrors);
 
             if (!isPattern)
@@ -1696,8 +1675,28 @@ public partial class Parser
             }
 
             properties.Add(property);
+
+            if (_tokenizer._type != TokenType.BraceRight)
+            {
+                //Expect(TokenType.Comma); // original acornjs error reporting
+                if (!Eat(TokenType.Comma))
+                {
+                    CheckExpressionBeforeUnexpected(ref destructuringErrors);
+                }
+
+                // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
+                if (!AfterTrailingComma(TokenType.BraceRight, allowTrailingComma))
+                {
+                    goto ParseProperty;
+                }
+
+                goto FinishList;
+            }
         }
 
+        Next();
+
+    FinishList:
         return FinishNode<Node>(startMarker, isPattern
             ? new ObjectPattern(NodeList.From(ref properties))
             : new ObjectExpression(NodeList.From(ref properties)));
@@ -2185,28 +2184,10 @@ public partial class Parser
         // https://github.com/acornjs/acorn/blob/8.11.3/acorn/src/expression.js > `pp.parseExprList = function`
 
         var elements = new ArrayList<Expression?>();
-        var first = true;
-        while (!Eat(close))
+
+        if (_tokenizer._type != close)
         {
-            if (!first)
-            {
-                // Expect(TokenType.Comma); // original acornjs error reporting
-                if (!Eat(TokenType.Comma))
-                {
-                    CheckExpressionBeforeUnexpected(ref destructuringErrors);
-                }
-
-                // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
-                if (AfterTrailingComma(close, allowTrailingComma))
-                {
-                    break;
-                }
-            }
-            else
-            {
-                first = false;
-            }
-
+        ParseElement:
             Expression? element;
             if (allowEmptyItem && _tokenizer._type == TokenType.Comma)
             {
@@ -2228,8 +2209,28 @@ public partial class Parser
             }
 
             elements.Add(element);
+
+            if (_tokenizer._type != close)
+            {
+                // Expect(TokenType.Comma); // original acornjs error reporting
+                if (!Eat(TokenType.Comma))
+                {
+                    CheckExpressionBeforeUnexpected(ref destructuringErrors);
+                }
+
+                // We deviate a bit from the original acornjs implementation here to make trailing comma errors recoverable.
+                if (!AfterTrailingComma(close, allowTrailingComma))
+                {
+                    goto ParseElement;
+                }
+
+                goto FinishList;
+            }
         }
 
+        Next();
+
+    FinishList:
         return NodeList.From(ref elements);
     }
 

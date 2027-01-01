@@ -2156,25 +2156,27 @@ public partial class Parser
         // export { x, y as z } [from '...']
         Expect(TokenType.BraceLeft);
 
-        var first = true;
-        while (!Eat(TokenType.BraceRight))
+        if (_tokenizer._type != TokenType.BraceRight)
         {
-            if (!first)
+        ParseSpecifier:
+            nodes.Add(ParseExportSpecifier(exports));
+
+            if (_tokenizer._type != TokenType.BraceRight)
             {
                 Expect(TokenType.Comma);
-                if (AfterTrailingComma(TokenType.BraceRight))
-                {
-                    break;
-                }
-            }
-            else
-            {
-                first = false;
-            }
 
-            nodes.Add(ParseExportSpecifier(exports));
+                if (!AfterTrailingComma(TokenType.BraceRight))
+                {
+                    goto ParseSpecifier;
+                }
+
+                goto FinishList;
+            }
         }
 
+        Next();
+
+    FinishList:
         return NodeList.From(ref nodes);
     }
 
@@ -2359,25 +2361,27 @@ public partial class Parser
 
         Expect(TokenType.BraceLeft);
 
-        var first = true;
-        while (!Eat(TokenType.BraceRight))
+        if (_tokenizer._type != TokenType.BraceRight)
         {
-            if (!first)
+        ParseSpecifier:
+            nodes.Add(ParseImportSpecifier());
+
+            if (_tokenizer._type != TokenType.BraceRight)
             {
                 Expect(TokenType.Comma);
-                if (AfterTrailingComma(TokenType.BraceRight))
-                {
-                    break;
-                }
-            }
-            else
-            {
-                first = false;
-            }
 
-            nodes.Add(ParseImportSpecifier());
+                if (!AfterTrailingComma(TokenType.BraceRight))
+                {
+                    goto ParseSpecifier;
+                }
+
+                goto FinishList;
+            }
         }
 
+        Next();
+
+    FinishList:
         return NodeList.From(ref nodes);
     }
 
@@ -2503,24 +2507,11 @@ public partial class Parser
         Expect(TokenType.BraceLeft);
 
         var attributes = new ArrayList<ImportAttribute>();
-        var first = true;
         HashSet<string>? parameterSet = null;
 
-        while (!Eat(TokenType.BraceRight))
+        if (_tokenizer._type != TokenType.BraceRight)
         {
-            if (!first)
-            {
-                Expect(TokenType.Comma);
-                if (AfterTrailingComma(TokenType.BraceRight))
-                {
-                    break;
-                }
-            }
-            else
-            {
-                first = false;
-            }
-
+        ParseAttribute:
             var importAttribute = ParseImportAttribute();
 
             var key = importAttribute.Key is Identifier identifier
@@ -2533,8 +2524,23 @@ public partial class Parser
             }
 
             attributes.Add(importAttribute);
+
+            if (_tokenizer._type != TokenType.BraceRight)
+            {
+                Expect(TokenType.Comma);
+
+                if (!AfterTrailingComma(TokenType.BraceRight))
+                {
+                    goto ParseAttribute;
+                }
+
+                goto FinishList;
+            }
         }
 
+        Next();
+
+    FinishList:
         return attributes;
     }
 
